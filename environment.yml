@@ -1,0 +1,27 @@
+name: pearl
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.11
+  - pip
+  - numpy
+  - scipy
+  - matplotlib
+  - pandas
+  - xarray
+  - pip:
+    - openmdao>=3.15.0
+    - wecopttool>=3.0.0
+    - capytaine>=2.0
+    - meshmagick @ https://github.com/LHEEA/meshmagick/archive/master.zip
+    - omxdsm @ https://github.com/onodip/OpenMDAO-XDSM/tarball/master
+    - jupyter
+    - notebook
+    - ipykernel
+    - ipywidgets
+    - netcdf4
+    - autograd
+    - wavespectra>=3.13
+    - pyDOE3
+  
