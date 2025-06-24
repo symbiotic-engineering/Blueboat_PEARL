@@ -26,4 +26,24 @@ conda env create -f environment.yml
 conda activate pearl
 ```
 
+## Running Optimization and Data Collection
+
+### 1. Run Optimization
+To run the full optimization using the genetic algorithm and constraints/objectives defined in the model, use:
+
+```bash
+python run.py
+```
+This will perform a full design optimization and record results using OpenMDAO's driver and recorder and stores in a sqlite file.
+
+### 2. Run Data Collection for Surrogate Modeling or Bayesian Optimization
+To generate a dataset of random model evaluations (for Gaussian Process Regression, Bayesian Optimization, etc.), use:
+
+```bash
+python run_random_samples.py
+```
+This will sample random points in the design space, run the model for each, and save the results to `pearl_random_samples.csv` for later use in surrogate modeling or machine learning workflows.
+
 ---
+
+
