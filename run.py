@@ -91,7 +91,7 @@ if __name__ == '__main__':
     prob.set_val('data_per_AUV', 1.75e9)  
     
     #prob.run_driver() #comment for xdsm view / uncomment to actually run
-    #write_xdsm(prob, filename='pearl',out_format='pdf')
+    write_xdsm(prob, filename='pearl',out_format='pdf')
     prob.run_model()
     prob.record("final_state")
     
