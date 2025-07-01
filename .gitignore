@@ -1,0 +1,15 @@
+*.tex
+*.tikz
+*.pyc
+ds_store
+.DS_Store
+.vscode
+.ipynb_checkpoints
+.ipynb_checkpoints/*
+.cpython
+.sqlite3
+.sqlite3/*
+.sqlite3/
+.sqlite3/
+run_out/pearl_computations_new.sql
+run_out/pearl_computations_new.sql

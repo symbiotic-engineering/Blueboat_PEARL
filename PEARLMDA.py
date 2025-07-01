@@ -18,11 +18,11 @@ class MDA(om.Group):
     def setup(self):
         # Create a coupled group for Power and Hydrostatics
         self.add_subsystem('Geometry', Geometry(), promotes=["*"])
-        self.add_subsystem('Power', PowerSizing(), promotes=['*'])
         self.add_subsystem('Hydrostatics', Hydrostatics(), promotes=['*'])
         self.add_subsystem('HydroDynamics', Hydro(), promotes=['*'])
         self.add_subsystem("Communications", SatelitteComs(), promotes=["*"])
         self.add_subsystem('Propulsion', Propulsion(), promotes=["*"])
+        self.add_subsystem('Power', PowerSizing(), promotes=['*'])
       
         # Set defaults using base values
         self.set_input_defaults('gravity', val=9.8, units="m/s**2")

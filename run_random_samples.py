@@ -14,7 +14,7 @@ design_vars = {
     'data_per_AUV': (0.5e9, 3e9)
 }
 
-n_samples = 10
+n_samples = 2
 
 # Sampling
 X = lhs(len(design_vars), samples=n_samples)
