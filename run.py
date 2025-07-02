@@ -56,13 +56,13 @@ if __name__ == '__main__':
     
     # Define bits for discrete variables
     prob.driver.options['bits'] = {
-        'float_radius': 6,
-        'disk_thickness': 6,
-        'support_length': 6,
-        'support_radius': 6,
-        'plate_radius': 6,
-        'Vs': 6,
-        'data_per_AUV': 6
+        'float_radius': 4,
+        'disk_thickness': 4,
+        'support_length': 4,
+        'support_radius': 4,
+        'plate_radius': 4,
+        'Vs': 4,
+        'data_per_AUV': 4
     }
     
     # sqlite file to record the intermediate calculations 

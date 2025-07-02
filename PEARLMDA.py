@@ -43,9 +43,9 @@ class MDA(om.Group):
     def configure(self):
         # Configure the top level solver with better settings
         self.nonlinear_solver = om.NewtonSolver(solve_subsystems=True)
-        self.nonlinear_solver.options['maxiter'] = 50  # Increase max iterations
-        self.nonlinear_solver.options['atol'] = 0.1  # Looser absolute tolerance (in Watts)
-        self.nonlinear_solver.options['rtol'] = 0.1  # Add relative tolerance (10%)
+        self.nonlinear_solver.options['maxiter'] = 50 
+        self.nonlinear_solver.options['atol'] = 0.2
+        self.nonlinear_solver.options['rtol'] = 0.2
         
         # Add line search to help with convergence
         self.nonlinear_solver.linesearch = om.BoundsEnforceLS()

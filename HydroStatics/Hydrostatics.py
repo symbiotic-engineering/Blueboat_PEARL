@@ -61,7 +61,6 @@ class Hydrostatics(ExplicitComponent):
         self.add_output('damping_plate_mass', desc="Damping plate mass", units="kg")
 
     def compute(self, inputs, outputs):
-        try:
             print("=== Starting Hydrostatics Computation ===")
             
             # Calculate actual dimensions from scaling factors
@@ -169,24 +168,9 @@ class Hydrostatics(ExplicitComponent):
             except Exception as e:
                 print(f"Warning: Hydrostatics computation failed: {str(e)}")
                 # Return less severely penalized values
-                outputs['bforce'] = all_mass * inputs['gravity'] * 1.1  # 10% penalty
-                outputs['S_w'] = np.pi * float_radius * support_length
-                outputs['GM'] = -0.1  # Neutral stability
-                outputs['GM_t'] = -0.1
-                outputs['GM_l'] = -0.1
-                outputs['zcorr'] = z_corr
-                outputs['pearl_cog'] = pearl_cog
-                outputs['inertiaMatrix'] = np.eye(6) * all_mass
-                outputs['stiffness_matrix'] = np.eye(3) * 1e4  # Reduced stiffness
-                
-                # More reasonable fallback values
-                outputs['K33'] = 1e4
-                outputs['K44'] = 1e4
-                outputs['K55'] = 1e4
-                outputs['I44'] = all_mass * (float_radius**2) / 2
-                outputs['I55'] = all_mass * (float_radius**2) / 2
-                
-                # Continue without raising error
+                raise om.AnalysisError("Hydrostatics computation failed")
+
+
             
             if hsd['transversal_metacentric_height'] < 0. or hsd['longitudinal_metacentric_height'] < 0.:
                 print(f"Warning: Hydrostatically unstable design - GM_t={hsd['transversal_metacentric_height']}, GM_l={hsd['longitudinal_metacentric_height']}")
@@ -194,17 +178,6 @@ class Hydrostatics(ExplicitComponent):
             
             print("=== Hydrostatics Computation Completed ===")
             
-        except Exception as e:
-            print(f"Warning: Unhandled exception in Hydrostatics: {str(e)}")
-            # Provide less extreme fallback values
-            outputs['bforce'] = all_mass * inputs['gravity'] * 1.1
-            outputs['S_w'] = np.pi * float_radius * support_length
-            outputs['GM'] = 0.0
-            outputs['zcorr'] = 0.0
-            outputs['pearl_cog'] = np.array([0., 0., 0.])
-            outputs['inertiaMatrix'] = np.eye(6) * all_mass
-            outputs['stiffness_matrix'] = np.eye(3) * 1e4
-
     def setup_partials(self):
         self.declare_partials("bforce",["support_radius","support_length",'float_radius','plate_radius'],method = 'fd',step = 1e-6)
         self.declare_partials("S_w",["support_radius","support_length",'float_radius','plate_radius'],method = 'fd',step = 1e-6)
