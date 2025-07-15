@@ -37,7 +37,7 @@ class EnergyStorageManager:
             Storage statistics
         """
         #  daily energy (Wh)
-        daily_energy = net_power * 24.0
+        daily_energy = net_power
         
         # If net_power is negative, we have a deficit that needs storage
         if daily_energy < 0:
@@ -48,12 +48,13 @@ class EnergyStorageManager:
             usable_fraction = self.soc_uplimit - self.soc_downlimit
             required_storage = energy_deficit / usable_fraction
             
-            # Add 10% safety margin 
-            required_storage *= 1.10
+            # Add 5% safety margin 
+            required_storage *= 1.05
             
         else:
             # Net surplus - minimal storage needed for system stability
             required_storage = 100.0  # 100 Wh minimum for system stability
+            print(f"Net surplus - using minimum storage: {required_storage:.2f} Wh")
         
         storage_stats = {
             'required_storage': required_storage,

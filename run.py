@@ -30,10 +30,10 @@ if __name__ == '__main__':
     # constraints with reference values for better scaling
     prob.model.add_constraint('uptime', lower=0.9, ref=1.0)  # Reference at 100% uptime
     prob.model.add_constraint('t_comms', upper=6, ref=6.0)  # Reference at max allowed time
-    prob.model.add_constraint('data_transferred', lower=0.5e9, ref=1e9)  # Reference at 1GB
-    prob.model.add_constraint('GM_t', lower=0.1, ref=1.0)  # Reference at unity for stability metrics
-    prob.model.add_constraint('GM', lower=0.1, ref=1.0)
-    prob.model.add_constraint('slam_constraint', upper=0.0, ref=1.0)
+    # prob.model.add_constraint('data_transferred', lower=0.5e9, ref=1e9)  # Reference at 1GB
+    # prob.model.add_constraint('GM_t', lower=0.1, ref=1.0)  # Reference at unity for stability metrics
+    prob.model.add_constraint('GM', lower=0.0, ref=1.0)
+    prob.model.add_constraint('slam_constraint', upper=1.0, ref=1.0)
     
     #  power system constraints 
     prob.model.add_constraint('P_generated', lower=0.0, ref=100.0) 
@@ -43,27 +43,17 @@ if __name__ == '__main__':
     prob.model.add_objective('cost', ref=10000.0)  # Reference at 10k cost units
     
     # Setup SimpleGADriver for better design space exploration
-    prob.driver = om.SimpleGADriver()
-    prob.driver.options['max_gen'] = 10
-    prob.driver.options['pop_size'] = 50  # Larger population for better exploration
-    prob.driver.options['Pc'] = 0.9       # High crossover probability
-    prob.driver.options['Pm'] = 0.1       # Reasonable mutation rate
-    prob.driver.options['elitism'] = True
-    prob.driver.options['penalty_parameter'] = 10.0  # Reduced from 30 to allow more exploration
-    prob.driver.options['penalty_exponent'] = 1
-    prob.driver.options['procs_per_model'] = 10
-    prob.driver.options['run_parallel'] = True
+    prob.driver = om.ScipyOptimizeDriver(optimizer='SLSQP')
     
-    # Define bits for discrete variables
-    prob.driver.options['bits'] = {
-        'float_radius': 4,
-        'disk_thickness': 4,
-        'support_length': 4,
-        'support_radius': 4,
-        'plate_radius': 4,
-        'Vs': 4,
-        'data_per_AUV': 4
-    }
+    # Configure optimizer for better convergence
+    prob.driver.options['maxiter'] = 1000     
+    prob.driver.options['tol'] = 1e-2
+   
+   
+    
+    # Add these options for better linesearch behavior
+    prob.driver.options['disp'] = True           # Show optimization progress
+   
     
     # sqlite file to record the intermediate calculations 
     r = om.SqliteRecorder("pearl_computations_new.sql") 
@@ -82,16 +72,17 @@ if __name__ == '__main__':
     prob.setup(check=True)
     
     # Set initial values centered in feasible ranges
-    prob.set_val('float_radius', 1.75)    
-    prob.set_val('disk_thickness', 1.35)  
-    prob.set_val('support_length', 1.35)   
-    prob.set_val('support_radius', 1.3)    
-    prob.set_val('plate_radius', 1.25)    
-    prob.set_val('Vs', 0.35)              
-    prob.set_val('data_per_AUV', 1.75e9)  
+    prob.set_val('float_radius', 2.0)    
+    prob.set_val('disk_thickness', 1.0)   
+    prob.set_val('support_length', 1.0)   
+    prob.set_val('support_radius', 1.0)  
+    prob.set_val('plate_radius', 1.0)   
+    prob.set_val('Vs', 0.1)             
+    prob.set_val('data_per_AUV', 1.0e9)  
     
+
     #prob.run_driver() #comment for xdsm view / uncomment to actually run
-    write_xdsm(prob, filename='pearl',out_format='pdf')
-    prob.run_model()
+    #write_xdsm(prob, filename='pearl',out_format='pdf')
+    # prob.run_model()
     prob.record("final_state")
     

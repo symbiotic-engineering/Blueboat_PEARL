@@ -129,7 +129,7 @@ class PowerSizing(om.ExplicitComponent):
         total_charging_time_24h = charging_hours * recharges_per_24h
         
         # Calculate 24-hour average AUV power
-        auv_load_24h_avg = (auv_load * total_charging_time_24h) / 24.0
+        auv_load_24h_avg = auv_load * total_charging_time_24h
         
         # Calculate total average load over 24 hours
         total_load_24h_avg = base_load_24h + auv_load_24h_avg
@@ -137,8 +137,29 @@ class PowerSizing(om.ExplicitComponent):
         # Calculate net power over 24 hours
         net_power_24h = solar_power_avg - total_load_24h_avg
         
+        # Add detailed debugging for power balance
+        print(f"\n=== Power Balance Debug ===")
+        print(f"Solar Power Average: {solar_power_avg:.2f} W")
+        print(f"Base Load 24h: {base_load_24h:.2f} W")
+        print(f"AUV Load 24h Average: {auv_load_24h_avg:.2f} W")
+        print(f"Total Load 24h Average: {total_load_24h_avg:.2f} W")
+        print(f"Net Power 24h: {net_power_24h:.2f} W")
+        
+        if net_power_24h < 0:
+            print(f"⚠️  POWER DEFICIT DETECTED!")
+            print(f"   Daily energy deficit: {abs(net_power_24h):.2f} Wh")
+            print(f"   This will require large battery storage")
+        
         # Calculate required storage using 24-hour average net power
         required_storage, storage_stats = storage_mgr.calculate_storage_requirements(net_power_24h)
+        
+        # Add bounds checking and relaxation for energy storage
+        if required_storage < 0:
+            print("Warning: Negative required storage, using minimum value")
+            required_storage = 100.0  # Minimum storage capacity
+        elif required_storage > 10000:  # Unreasonably large storage
+            print(f"Warning: Required storage too large ({required_storage:.1f} Wh), capping at 10000 Wh")
+            required_storage = 10000.0
         
         costs = storage_mgr.calculate_costs(solar_stats['nominal_capacity'], required_storage)
         

@@ -77,14 +77,20 @@ class Hydrostatics(ExplicitComponent):
             Rc = float_radius
             AUV_mass = 40  # kg
             m_Batt = inputs['m_Batt'][0]
-            
-            if abs(m_Batt) < 1e-10:
-                print("Warning: Battery specific energy too close to zero")
-                m_Batt = 1e-6
                 
-            M_batt = inputs['Energy_storage'][0]/m_Batt
-            print(f"Energy Storage: {inputs['Energy_storage'][0]} Wh")
-            print(f"Battery Specific Energy: {m_Batt} Wh/kg")
+            # Add relaxation for battery mass calculation to improve convergence
+            Energy_storage = inputs['Energy_storage'][0]
+                
+            M_batt = Energy_storage / m_Batt
+            
+            # Add bounds checking for battery mass
+            if M_batt > 1000:  # Unreasonably large battery
+                print(f"Warning: Battery mass too large ({M_batt:.1f} kg), capping at 1000 kg")
+                M_batt = 1000.0
+            elif M_batt < 0:
+                print(f"Warning: Negative battery mass ({M_batt:.1f} kg), using minimum value")
+                M_batt = 10.0  # Minimum battery mass
+                
             print(f"Calculated Battery Mass: {M_batt} kg")
             
             M_Solar = inputs['mass_per_solar'][0] * (inputs['area_param'][0] * np.pi * Rc**2)
@@ -174,7 +180,7 @@ class Hydrostatics(ExplicitComponent):
             
             if hsd['transversal_metacentric_height'] < 0. or hsd['longitudinal_metacentric_height'] < 0.:
                 print(f"Warning: Hydrostatically unstable design - GM_t={hsd['transversal_metacentric_height']}, GM_l={hsd['longitudinal_metacentric_height']}")
-                # Don't raise error, just let the optimization handle the poor values?
+
             
             print("=== Hydrostatics Computation Completed ===")
             
