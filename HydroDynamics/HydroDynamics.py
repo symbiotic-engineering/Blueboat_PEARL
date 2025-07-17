@@ -59,9 +59,9 @@ class Hydro(ExplicitComponent):
         #fend / nfreq_irreg
         omega_range = wot.frequency(f1_irreg, nfreq_irreg, False)
         bem_data = wot.run_bem(body, omega_range)
-        wot.utilities.plot_hydrodynamic_coefficients(bem_data)
-        plt.savefig("bem_data.png")
-        plt.close()
+        # wot.utilities.plot_hydrodynamic_coefficients(bem_data)
+        # plt.savefig("bem_data.png")
+        # plt.close()
         
         # pearl dynamics  - no need for PTO 
         name = f"PTO_Heave{body.name}"#for pto
@@ -77,7 +77,7 @@ class Hydro(ExplicitComponent):
         Tp = 5    # Peak period #hour 
         
         #using irregular waves for Hs, Tp of a location
-        nrealizations = 2
+        nrealizations = 1
         f1 = omega_range[0]
         fp = 1/Tp
         direction = bem_data.wave_direction.values[0]
@@ -124,7 +124,7 @@ class Hydro(ExplicitComponent):
         # plt.close()
         
         def obj_fun(wec, x_wec, x_opt, waves): #dummy objective for dynamics solver to only solve for motion
-            return 0
+            return 0.0
         
         
         wec = wot.WEC.from_bem(
@@ -138,10 +138,7 @@ class Hydro(ExplicitComponent):
             nstate_opt
         )
         
-        plt.close()
         wec_fdom, wec_tdom = wec.post_process(wec, results, waves, nsubsteps=10)
-
-        print(wec_tdom)
         
         # Get motion data : dof order is [surge, sway, heave, roll, pitch, yaw]
         pitch_position = wec_tdom['pos'][0, 4, :].values

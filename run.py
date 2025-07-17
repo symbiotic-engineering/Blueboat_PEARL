@@ -28,61 +28,43 @@ if __name__ == '__main__':
     
 
     # constraints with reference values for better scaling
-    prob.model.add_constraint('uptime', lower=0.9, ref=1.0)  # Reference at 100% uptime
-    prob.model.add_constraint('t_comms', upper=6, ref=6.0)  # Reference at max allowed time
-    # prob.model.add_constraint('data_transferred', lower=0.5e9, ref=1e9)  # Reference at 1GB
-    # prob.model.add_constraint('GM_t', lower=0.1, ref=1.0)  # Reference at unity for stability metrics
-    prob.model.add_constraint('GM', lower=0.0, ref=1.0)
-    prob.model.add_constraint('slam_constraint', upper=1.0, ref=1.0)
+    prob.model.add_constraint('Mlink', lower=0.0) 
+    prob.model.add_constraint('GM_t', lower=0.0)  # Reference at unity for stability metrics
+    prob.model.add_constraint('GM', lower=0.0)
+    prob.model.add_constraint('slam_constraint', upper=1.0)
     
-    #  power system constraints 
-    prob.model.add_constraint('P_generated', lower=0.0, ref=100.0) 
-    prob.model.add_constraint('Energy_storage', lower=0.0, ref=1000.0) 
-    
+
     # Update objective to include power system cost
-    prob.model.add_objective('cost', ref=10000.0)  # Reference at 10k cost units
-    
-    # Setup SimpleGADriver for better design space exploration
+    prob.model.add_objective('cost', ref=100.0)  # Reference at 1k cost units
     prob.driver = om.ScipyOptimizeDriver(optimizer='SLSQP')
+    prob.driver.options['maxiter'] = 20
     
-    # Configure optimizer for better convergence
-    prob.driver.options['maxiter'] = 1000     
-    prob.driver.options['tol'] = 1e-2
    
-   
-    
-    # Add these options for better linesearch behavior
-    prob.driver.options['disp'] = True           # Show optimization progress
-   
-    
+    prob.model.approx_totals(method='fd', step=1e-4, form='central', step_calc='rel')
+
     # sqlite file to record the intermediate calculations 
     r = om.SqliteRecorder("pearl_computations_new.sql") 
     prob.add_recorder(r)
     prob.driver.add_recorder(r)
-    # Attach recorder to a subsystem
-    model.add_recorder(r)
-    model.nonlinear_solver.add_recorder(r)
     prob.driver.recording_options["includes"] = ["*"]
     prob.driver.recording_options['record_objectives'] = True
     prob.driver.recording_options['record_constraints'] = True
     prob.driver.recording_options['record_desvars'] = True
-    prob.driver.recording_options['record_inputs'] = True
-    prob.driver.recording_options['record_outputs'] = True
     prob.set_solver_print(level=2)
     prob.setup(check=True)
     
     # Set initial values centered in feasible ranges
-    prob.set_val('float_radius', 2.0)    
-    prob.set_val('disk_thickness', 1.0)   
-    prob.set_val('support_length', 1.0)   
-    prob.set_val('support_radius', 1.0)  
+    prob.set_val('float_radius', 3.0)    
+    prob.set_val('disk_thickness', 2.0)   
+    prob.set_val('support_length', 4.0)   
+    prob.set_val('support_radius', 2.0)  
     prob.set_val('plate_radius', 1.0)   
-    prob.set_val('Vs', 0.1)             
-    prob.set_val('data_per_AUV', 1.0e9)  
+    prob.set_val('Vs', 0.4)             
+    prob.set_val('data_per_AUV', 2.0e9)  
     
 
-    #prob.run_driver() #comment for xdsm view / uncomment to actually run
+    prob.run_driver() #comment for xdsm view / uncomment to actually run
     #write_xdsm(prob, filename='pearl',out_format='pdf')
-    # prob.run_model()
+    #prob.run_model()
     prob.record("final_state")
     

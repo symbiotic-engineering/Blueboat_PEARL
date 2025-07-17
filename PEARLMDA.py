@@ -42,28 +42,28 @@ class MDA(om.Group):
 
     def configure(self):
         # Configure the top level solver
-        # self.nonlinear_solver = om.NewtonSolver(solve_subsystems=True)
-        # self.nonlinear_solver.options['maxiter'] = 5 
-        # self.nonlinear_solver.options['atol'] = 1e-1    
-        # self.nonlinear_solver.options['rtol'] = 1e-1   
+        self.nonlinear_solver = om.NewtonSolver(solve_subsystems=True)
+        self.nonlinear_solver.options['maxiter'] = 5 
+        self.nonlinear_solver.options['atol'] = 1e-4    
+        self.nonlinear_solver.options['rtol'] = 1e-4   
         
-        # # Add line search to help with convergence
-        # self.nonlinear_solver.linesearch = om.BoundsEnforceLS()
-        # self.nonlinear_solver.linesearch.options['bound_enforcement'] = 'scalar'
-        # self.nonlinear_solver.linesearch.options['print_bound_enforce'] = True
-        # self.nonlinear_solver.options['iprint'] = 2  # More verbose output for debugging
+        # Add line search to help with convergence
+        self.nonlinear_solver.linesearch = om.BoundsEnforceLS()
+        self.nonlinear_solver.linesearch.options['bound_enforcement'] = 'scalar'
+        self.nonlinear_solver.linesearch.options['print_bound_enforce'] = True
+        self.nonlinear_solver.options['iprint'] = 2  # More verbose output for debugging
         
-        # # Add fallback solver for robustness
-        # # self.nonlinear_solver.options['solve_subsystems'] = True
-        # self.nonlinear_solver.options['err_on_non_converge'] = False  # Don't fail on non-convergence
+        # Add fallback solver for robustness
+        # self.nonlinear_solver.options['solve_subsystems'] = True
+        self.nonlinear_solver.options['err_on_non_converge'] = False  # Don't fail on non-convergence
         
         # Alternative: Nonlinear Gauss-Seidel for comparison
         
-        self.nonlinear_solver = om.NonlinearBlockGS()
-        self.nonlinear_solver.options['maxiter'] = 5
-        self.nonlinear_solver.options['atol'] = 1e-4
-        self.nonlinear_solver.options['rtol'] = 1e-4
-        self.nonlinear_solver.options['iprint'] = 2
+        # self.nonlinear_solver = om.NonlinearBlockGS()
+        # self.nonlinear_solver.options['maxiter'] = 10
+        # self.nonlinear_solver.options['atol'] = 1e-5
+        # self.nonlinear_solver.options['rtol'] = 1e-5
+        # self.nonlinear_solver.options['iprint'] = 2
         
         self.linear_solver = om.DirectSolver()
     

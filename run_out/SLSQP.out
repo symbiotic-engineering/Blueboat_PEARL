@@ -1,0 +1,18 @@
+
+
+
+
+   ---------------------------------------------------------------------------
+     START OF THE SEQUENTIAL LEAST SQUARES PROGRAMMING ALGORITHM
+   ---------------------------------------------------------------------------
+
+     PARAMETERS:
+        ACC =   0.1000D-05
+        MAXITER = 500
+        IPRINT =   1
+        IOUT =  60
+
+
+     ITER =    1     OBJ =             NaN
+     ITER =    2     OBJ =             NaN
+     ITER =    3     OBJ =             NaN
