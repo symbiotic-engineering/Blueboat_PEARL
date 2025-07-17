@@ -24,10 +24,13 @@ class SystemCost(ExplicitComponent):
         self.add_input('top_mass', val=10.0, desc="Top mass")
         self.add_input('support_mass', val=10.0, desc="Support mass")
         self.add_input('damping_plate_mass', val=10.0, desc="Damping plate mass")
+        self.add_input('data_transferred', val=1.0e9, units='byte')
         
         # Cost parameters
         self.add_input('cost_per_kg_fg', val=50, units='USD/kg')  # Fiberglass cost
         self.add_input('cost_per_kg_steel', val=30, units='USD/kg')  # Steel cost
+        #to penalize hydrostatics cost
+        self.add_input('hydro_cost', val=1.0, units='USD')
 
         #power system cost
         self.add_input('power_system_cost', val=100,units='USD')
@@ -49,6 +52,6 @@ class SystemCost(ExplicitComponent):
         
         # Total cost
         total_cost = float_cost + support_cost + plate_cost + inputs['power_system_cost']
-        print(f"Total cost: {total_cost[0]} USD")
-        outputs['cost'] = total_cost
+        print(f"Total cost: {total_cost[0]} USD , TRANSFERRED {inputs['data_transferred']/1e6} MB")
+        outputs['cost'] = total_cost * (inputs['hydro_cost'][0]) #hydro is just to penalize bad hydrostatic design solver when it crashes. this val is usually one
 

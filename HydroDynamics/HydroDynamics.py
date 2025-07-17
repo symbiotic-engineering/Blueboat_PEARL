@@ -54,14 +54,14 @@ class Hydro(ExplicitComponent):
         
         #run bem
         fend = 3.2
-        nfreq_irreg = 8
+        nfreq_irreg = 3
         f1_irreg = 0.1
         #fend / nfreq_irreg
         omega_range = wot.frequency(f1_irreg, nfreq_irreg, False)
         bem_data = wot.run_bem(body, omega_range)
-        wot.utilities.plot_hydrodynamic_coefficients(bem_data)
-        plt.savefig("bem_data.png")
-        plt.close()
+        # wot.utilities.plot_hydrodynamic_coefficients(bem_data)
+        # plt.savefig("bem_data.png")
+        # plt.close()
         
         # pearl dynamics  - no need for PTO 
         name = f"PTO_Heave{body.name}"#for pto
@@ -82,7 +82,8 @@ class Hydro(ExplicitComponent):
         fp = 1/Tp
         direction = bem_data.wave_direction.values[0]
         efth = pierson_moskowitz(freq=omega_range, hs=Hs, fp=fp)
-        waves = wot.waves.long_crested_wave(efth, nrealizations=nrealizations)
+        print(efth)
+        waves = wot.waves.long_crested_wave(efth, nrealizations,direction=0)
        
         
         # outputs['wave_frequencies'] = omega_range
@@ -93,7 +94,7 @@ class Hydro(ExplicitComponent):
         wave_elevation_fd = wot.waves.elevation_fd(
             f1=f1,
             nfreq=nfreq,
-            directions=[direction],
+            directions= [0.0],
             nrealizations=nrealizations,
             seed=42
         )
@@ -124,7 +125,7 @@ class Hydro(ExplicitComponent):
         # plt.close()
         
         def obj_fun(wec, x_wec, x_opt, waves): #dummy objective for dynamics solver to only solve for motion
-            return 0
+            return 0.0
         
         
         wec = wot.WEC.from_bem(
@@ -138,10 +139,7 @@ class Hydro(ExplicitComponent):
             nstate_opt
         )
         
-        plt.close()
         wec_fdom, wec_tdom = wec.post_process(wec, results, waves, nsubsteps=10)
-
-        print(wec_tdom)
         
         # Get motion data : dof order is [surge, sway, heave, roll, pitch, yaw]
         pitch_position = wec_tdom['pos'][0, 4, :].values

@@ -59,9 +59,10 @@ class Hydrostatics(ExplicitComponent):
         self.add_output('top_mass', desc="Top mass", units="kg")
         self.add_output('support_mass', desc="Support mass", units="kg")
         self.add_output('damping_plate_mass', desc="Damping plate mass", units="kg")
+        self.add_output('hydro_cost', desc="Hydrostatics cost")
+
 
     def compute(self, inputs, outputs):
-        try:
             print("=== Starting Hydrostatics Computation ===")
             
             # Calculate actual dimensions from scaling factors
@@ -76,16 +77,11 @@ class Hydrostatics(ExplicitComponent):
             plate_thickness = inputs['plate_thickness'][0]
             
             Rc = float_radius
-            AUV_mass = 40  # kg
+            AUV_mass = 20  # kg
             m_Batt = inputs['m_Batt'][0]
-            
-            if abs(m_Batt) < 1e-10:
-                print("Warning: Battery specific energy too close to zero")
-                m_Batt = 1e-6
+            Energy_storage = inputs['Energy_storage'][0]
                 
-            M_batt = inputs['Energy_storage'][0]/m_Batt
-            print(f"Energy Storage: {inputs['Energy_storage'][0]} Wh")
-            print(f"Battery Specific Energy: {m_Batt} Wh/kg")
+            M_batt = Energy_storage / m_Batt 
             print(f"Calculated Battery Mass: {M_batt} kg")
             
             M_Solar = inputs['mass_per_solar'][0] * (inputs['area_param'][0] * np.pi * Rc**2)
@@ -144,12 +140,6 @@ class Hydrostatics(ExplicitComponent):
             try:
                 z_corr = hs.displacement_equilibrium(mesh, disp_tons=all_mass/1000, cog=pearl_cog, verbose=True, grav=9.8, rho_water=1023)
                 print(f"Z-correction from displacement equilibrium: {z_corr}")
-            except Exception as e:
-                print(f"Warning: Displacement equilibrium failed: {str(e)}")
-                z_corr = 0.0
-                # Continue without raising error
-            
-            try:
                 hsd = hs.compute_hydrostatics(mesh, cog=pearl_cog, z_corr=z_corr, rho_water=1023, grav=9.8)
                 outputs['draft_height'] = hsd['draught']
                 outputs['GM_t'] = hsd['transversal_metacentric_height']
@@ -169,55 +159,22 @@ class Hydrostatics(ExplicitComponent):
             except Exception as e:
                 print(f"Warning: Hydrostatics computation failed: {str(e)}")
                 # Return less severely penalized values
-                outputs['bforce'] = all_mass * inputs['gravity'] * 1.1  # 10% penalty
-                outputs['S_w'] = np.pi * float_radius * support_length
-                outputs['GM'] = -0.1  # Neutral stability
-                outputs['GM_t'] = -0.1
-                outputs['GM_l'] = -0.1
-                outputs['zcorr'] = z_corr
-                outputs['pearl_cog'] = pearl_cog
-                outputs['inertiaMatrix'] = np.eye(6) * all_mass
-                outputs['stiffness_matrix'] = np.eye(3) * 1e4  # Reduced stiffness
-                
-                # More reasonable fallback values
-                outputs['K33'] = 1e4
-                outputs['K44'] = 1e4
-                outputs['K55'] = 1e4
-                outputs['I44'] = all_mass * (float_radius**2) / 2
-                outputs['I55'] = all_mass * (float_radius**2) / 2
-                
-                # Continue without raising error
-            
-            if hsd['transversal_metacentric_height'] < 0. or hsd['longitudinal_metacentric_height'] < 0.:
-                print(f"Warning: Hydrostatically unstable design - GM_t={hsd['transversal_metacentric_height']}, GM_l={hsd['longitudinal_metacentric_height']}")
-                # Don't raise error, just let the optimization handle the poor values?
-            
+                outputs["hydro_cost"] = 1 
             print("=== Hydrostatics Computation Completed ===")
             
-        except Exception as e:
-            print(f"Warning: Unhandled exception in Hydrostatics: {str(e)}")
-            # Provide less extreme fallback values
-            outputs['bforce'] = all_mass * inputs['gravity'] * 1.1
-            outputs['S_w'] = np.pi * float_radius * support_length
-            outputs['GM'] = 0.0
-            outputs['zcorr'] = 0.0
-            outputs['pearl_cog'] = np.array([0., 0., 0.])
-            outputs['inertiaMatrix'] = np.eye(6) * all_mass
-            outputs['stiffness_matrix'] = np.eye(3) * 1e4
-
-    def setup_partials(self):
-        self.declare_partials("bforce",["support_radius","support_length",'float_radius','plate_radius'],method = 'fd',step = 1e-6)
-        self.declare_partials("S_w",["support_radius","support_length",'float_radius','plate_radius'],method = 'fd',step = 1e-6)
-        self.declare_partials("GM",["support_radius","support_length",'float_radius','plate_radius'],method = 'fd',step = 1e-6)
+    # def setup_partials(self):
+    #     self.declare_partials("bforce",["support_radius","support_length",'float_radius','plate_radius'],method = 'fd',step = 1e-6)
+    #     self.declare_partials("S_w",["support_radius","support_length",'float_radius','plate_radius'],method = 'fd',step = 1e-6)
+    #     self.declare_partials("GM",["support_radius","support_length",'float_radius','plate_radius'],method = 'fd',step = 1e-6)
         
        
-        vars_list = ["support_radius","support_length",'float_radius','plate_radius']
-        for var in vars_list:
-            self.declare_partials("K33", var, method='fd', step=1e-6)
-            self.declare_partials("K44", var, method='fd', step=1e-6)
-            self.declare_partials("K55", var, method='fd', step=1e-6)
-            self.declare_partials("I44", var, method='fd', step=1e-6)
-            self.declare_partials("I55", var, method='fd', step=1e-6)
+    #     vars_list = ["support_radius","support_length",'float_radius','plate_radius']
+    #     for var in vars_list:
+    #         self.declare_partials("K33", var, method='fd', step=1e-6)
+    #         self.declare_partials("K44", var, method='fd', step=1e-6)
+    #         self.declare_partials("K55", var, method='fd', step=1e-6)
+    #         self.declare_partials("I44", var, method='fd', step=1e-6)
+    #         self.declare_partials("I55", var, method='fd', step=1e-6)
 
 
 
