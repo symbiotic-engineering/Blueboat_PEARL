@@ -54,7 +54,7 @@ class Hydro(ExplicitComponent):
         
         #run bem
         fend = 3.2
-        nfreq_irreg = 8
+        nfreq_irreg = 3
         f1_irreg = 0.1
         #fend / nfreq_irreg
         omega_range = wot.frequency(f1_irreg, nfreq_irreg, False)
@@ -77,12 +77,13 @@ class Hydro(ExplicitComponent):
         Tp = 5    # Peak period #hour 
         
         #using irregular waves for Hs, Tp of a location
-        nrealizations = 1
+        nrealizations = 2
         f1 = omega_range[0]
         fp = 1/Tp
         direction = bem_data.wave_direction.values[0]
         efth = pierson_moskowitz(freq=omega_range, hs=Hs, fp=fp)
-        waves = wot.waves.long_crested_wave(efth, nrealizations=nrealizations)
+        print(efth)
+        waves = wot.waves.long_crested_wave(efth, nrealizations,direction=0)
        
         
         # outputs['wave_frequencies'] = omega_range
@@ -93,7 +94,7 @@ class Hydro(ExplicitComponent):
         wave_elevation_fd = wot.waves.elevation_fd(
             f1=f1,
             nfreq=nfreq,
-            directions=[direction],
+            directions= [0.0],
             nrealizations=nrealizations,
             seed=42
         )
