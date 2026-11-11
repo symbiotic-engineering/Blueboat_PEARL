@@ -46,7 +46,7 @@ class PowerConstraint(om.ExplicitComponent):
         Bwh = inputs['Bwh']
         net_power = inputs['energy_balance']
         print('net_power',net_power)
-        net_power_margin = net_power - 0.25*Bwh
+        net_power_margin = net_power - 0.75*Bwh
         outputs['net_power_marginCon']=net_power_margin
 
 class CommsConstraint(om.ExplicitComponent):
