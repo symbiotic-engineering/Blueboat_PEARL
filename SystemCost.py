@@ -13,45 +13,44 @@ class SystemCost(ExplicitComponent):
         self.derivative_method = derivative_method
 
     def setup(self):
-        # Design variables as scaling factors (dimensionless)
-      
-        
-        #material properties
-        self.add_input('rho_fiber_glass', val=700, units='kg/m**3')
-        self.add_input('rho_steel', val=2700, units="kg/m**3")
-        self.add_input('wall_thickness', val=0.01, units='m')
-        self.add_input('plate_thickness', val=0.02, units='m')
-        self.add_input('top_mass', val=10.0, desc="Top mass")
+        # Design variables
+        self.add_input('Bwh', val = 750)
+        #From Geometry
+        #From Hydrostatics
         self.add_input('support_mass', val=10.0, desc="Support mass")
-        self.add_input('damping_plate_mass', val=10.0, desc="Damping plate mass")
-        self.add_input('data_transferred', val=1.0e9, units='byte')
-        
-        # Cost parameters
-        self.add_input('cost_per_kg_fg', val=50, units='USD/kg')  # Fiberglass cost
-        self.add_input('cost_per_kg_steel', val=30, units='USD/kg')  # Steel cost
-        #to penalize hydrostatics cost
+        self.add_input('charging_box_mass', val=2.0, desc="Charging box mass")
         self.add_input('hydro_cost', val=1.0, units='USD')
-
-        #power system cost
-        self.add_input('power_system_cost', val=100,units='USD')
-    
+        #From Hydrodynamics
+        #From Comms
+        #From Propulsion
+        #From Power
+        self.add_input('max_watts', val = 90, desc="Max possible watts collected")
+        #Parameters
+        self.add_input('cost_per_kg_fg', val=50, units='USD/kg')  # Fiberglass cost
+        self.add_input('BB_cost', val=4400, desc="Cost of Blueboat")
+        self.add_input('Charger_cost', val=200, desc="Random Cost for Charger")
+        #Outputs
         self.add_output('cost', units='USD')
 
     def compute(self, inputs, outputs):
         print("=== Computing System Cost ===")
         
-        # Calculate masses
-        float_mass =  inputs['top_mass'] 
-        support_mass = inputs['support_mass']
-        plate_mass = inputs['damping_plate_mass']
-        
+        support_mass = inputs["support_mass"]
+        charging_box_mass = inputs["charging_box_mass"]
+        Bwh = inputs["Bwh"]
+        cost_per_kg_fg = inputs["cost_per_kg_fg"]
+        max_watts = inputs["max_watts"]
+        BB_cost = inputs["BB_cost"] 
+        Charger_cost = inputs["Charger_cost"]
+
         # Calculate costs
-        float_cost = float_mass * inputs['cost_per_kg_fg']
-        support_cost = support_mass * inputs['cost_per_kg_fg']
-        plate_cost = plate_mass * inputs['cost_per_kg_steel']
+        support_cost = support_mass*cost_per_kg_fg
+        charging_box_cost = charging_box_mass*cost_per_kg_fg
+        battery_cost = 0.538*Bwh
+        solar_panel_cost = 0.187*max_watts
         
         # Total cost
-        total_cost = float_cost + support_cost + plate_cost + inputs['power_system_cost']
-        print(f"Total cost: {total_cost[0]} USD , TRANSFERRED {inputs['data_transferred']/1e6} MB")
+        total_cost = support_cost + charging_box_cost + battery_cost + solar_panel_cost + BB_cost + Charger_cost
+        print(f"Total cost: {total_cost[0]} USD")
         outputs['cost'] = total_cost * (inputs['hydro_cost'][0]) #hydro is just to penalize bad hydrostatic design solver when it crashes. this val is usually one
 

@@ -39,6 +39,7 @@ class EnergyStorageManager:
         #  daily energy (Wh)
         daily_energy = net_power
         
+        #I THINK THIS CAN GO IN CONSTRAINTS!!!!!
         # If net_power is negative, we have a deficit that needs storage
         if daily_energy < 0:
             # Energy deficit that needs to be stored (accounting for efficiency)

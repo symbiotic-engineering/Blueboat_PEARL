@@ -4,6 +4,9 @@ from openmdao.api import  ExplicitComponent
 import numpy as np
 from BASEPEARL import *  # Import base dimensions
 
+
+
+
 class Geometry(ExplicitComponent):
     """Take in the input geometry represented as mesh after getting perturbed or changed dimension and use meshmagick 
     for hydrostatics ability. Getting hydrostatics property of the mesh and use the same clipped mesh to calcualte the hydrodynamic forces """
@@ -13,65 +16,123 @@ class Geometry(ExplicitComponent):
     
     def setup(self):
         # Design variables as scaling factors (dimensionless)
-        self.add_input('float_radius', val=1.0, desc="Scale factor for float radius")
-        self.add_input('support_length', val=0.95, desc="Scale factor for support length")
-        self.add_input('support_radius', val=0.4, desc="Scale factor for support radius")
-        self.add_input('plate_radius', val=0.5, desc="Scale factor for plate radius")
-        self.add_input('disk_thickness', val=0.8, desc="Scale factor for disk thickness")
+        self.add_input('support_length', val=0.7, desc="Support length")
+        #Parameters for the geometry
 
         # Outputs (keep units)
-        self.add_output('all_mass', units="kg")
+        self.add_output('cog_blueboat', val=np.zeros(3))
+        self.add_output('cog_support', val=np.zeros(3))
+        self.add_output('cog_box',val=np.zeros(3))
+        self.add_output('cog_payload', val=np.zeros(3))
         self.add_output('Surface_Area', units="m**2", ref=100)
         self.add_output('support_area', units="m**2", ref=100)
-        self.add_output('dampplate_area', units="m**2", ref=100)
-        self.add_output('vertices', val=np.zeros((3831,3)))
-        self.add_output('faces', val=np.zeros((3876,4)))
-        self.add_output('cog', val=np.zeros(3))
-      
-
+        self.add_output('vertices', val = np.zeros((6920,3)))
+        self.add_output('faces',  val= np.zeros((9608,4)))
+    
     def compute(self, inputs, outputs):
         print("=== Starting Geometry Creation ===")
         
         # Calculate actual dimensions from scaling factors
-        float_radius = base_float_radius * inputs['float_radius'][0]  # Fixed
-        support_length = base_support_length * inputs['support_length'][0]
-        support_radius = base_support_radius * inputs['support_radius'][0]
-        plate_radius = base_plate_radius * inputs['plate_radius'][0]
-        disk_thickness = base_disk_thickness * inputs['disk_thickness'][0]
+        support_length = inputs['support_length'][0]
         
         print(f"\nActual Dimensions in Geometry:")
-        print(f"Float radius: {float_radius:.2f} m (scale: {inputs['float_radius'][0]:.2f})")
-        print(f"Support length: {support_length:.2f} m (scale: {inputs['support_length'][0]:.2f})")
-        print(f"Support radius: {support_radius:.2f} m (scale: {inputs['support_radius'][0]:.2f})")
-        print(f"Plate radius: {plate_radius:.2f} m (scale: {inputs['plate_radius'][0]:.2f})")
-        print(f"Disk thickness: {disk_thickness:.2f} m (scale: {inputs['disk_thickness'][0]:.2f})")
+        print(f"Support length: {support_length:.2f} m")
         
-        Rc = float_radius
-        AUV_mass = 40  # kg
-        cog_top = np.array([0,0,0])
-        cog_plate = np.array([0,0,-support_length])
-        cog_support = np.array([0,0,-support_length/2])
-        cog_payload = np.array([0,0,0.01])
-        
-        top_float = generate_disk(disk_thickness, float_radius, cog_top) #ellipsoid?
-        damping_plate = generate_dampplate(plate_radius, cog_plate)
         tol = 1e-5
 
-        support = generate_support(support_radius, disk_thickness, support_length, cog_support)
-        support.translate_z(tol)
-        damping_plate.translate_z(1e-5)
-        bodyMesh = top_float + damping_plate + support
+        # Load all three meshes
+        bb_lp_mesh_load = cpt.load_mesh("leftstraightpontoon.stl")
+        bb_rp_mesh_load = cpt.load_mesh("rightstraightpontoon.stl")
+        charger_mesh_load = cpt.load_mesh("ChargerBox.stl")
+        # Convert units from mm to m
+        bb_lp_mesh_load.vertices *=0.001
+        bb_rp_mesh_load.vertices *=0.001
+        charger_mesh_load.vertices *=0.001
+
+        print(f"All meshes loaded")
+        #Translation Distances (based on original mesh positions and desired final positions)
+        lxpos = 0.001*(-1200-285.3575)
+        lypos = 0.001*(-139.854904-170.14509583/2)
+        lzpos = 0.001*(-1.20930897-378.79079103/2)
+        rxpos = 0.001*(1.65663212*10**(-15)+285.3575)
+        rypos = 0.001*(-790-170.14509583/2)
+        rzpos = 0.001*(-1.20920897-378.79079103/2)
+
+        #Left Pontoon Mesh Rotation & Translation
+        bb_lp_mesh_1rot = bb_lp_mesh_load.rotate(cpt.Axis(np.array([0, 0, 1])),np.pi / 2)
+        bb_lp_mesh_2rot = bb_lp_mesh_1rot.rotate(cpt.Axis(np.array([0, 1, 0])),np.pi / 2)
+        bb_lp_tz = bb_lp_mesh_2rot.translate_z(lzpos)
+        bb_lp_tx = bb_lp_tz.translate_x(lxpos)
+        bb_lp_ty = bb_lp_tx.translate_y(lypos)
+        bb_lp_mesh = bb_lp_ty #Just rename it here
+
+        #Right Pontoon Mesh Rotation & Translation
+        bb_rp_mesh_1rot = bb_rp_mesh_load.rotate(cpt.Axis(np.array([0, 0, 1])),np.pi / 2)
+        bb_rp_mesh_2rot = bb_rp_mesh_1rot.rotate(cpt.Axis(np.array([0, 1, 0])),np.pi / 2)
+        bb_rp_tz = bb_rp_mesh_2rot.translate_z(rzpos)
+        bb_rp_tx = bb_rp_tz.translate_x(rxpos)
+        bb_rp_ty = bb_rp_tx.translate_y(rypos)
+        bb_rp_mesh = bb_rp_ty
+        print('Pontoon meshes oriented')
+
+        #Lid generation for both pontoons to ensure they are watertight
+        lid_mesh_l = bb_lp_mesh.generate_lid(faces_max_radius=20.0)
+        lid_mesh_r = bb_rp_mesh.generate_lid(faces_max_radius=20.0)
+        print("Left lid faces:", lid_mesh_l.nb_faces, ", and Right lid faces:", lid_mesh_r.nb_faces)
+
+        # Build the complete floating body meshes with lids
+        blueboat_lp = cpt.FloatingBody(mesh=bb_lp_mesh,lid_mesh=lid_mesh_l)
+        blueboat_rp = cpt.FloatingBody(mesh=bb_rp_mesh,lid_mesh=lid_mesh_r)
+        blueboat_lp = blueboat_lp.mesh
+        blueboat_rp = blueboat_rp.mesh
+        print("Lids added to pontoon meshes")
+
+        #Charge Translation
+        chargerztranslation = (support_length-blueboat_rp.vertices.max(axis=0)[2])-0.11
+        charger_movedy = charger_mesh_load.translate_y(-0.09)
+        charger_movedz = charger_movedy.translate_z(chargerztranslation)
+        print("Charger oriented")
+
+        #Create support structure meshes
+        supportz_center = -0.5*support_length+blueboat_rp.vertices.max(axis=0)[2]
+
+        vsupport1= cpt.mesh_parallelepiped(size=(0.02, 0.02, support_length), center=(-0.120,-0.120,supportz_center), resolution=(20, 10, 5))
+        vsupport2= cpt.mesh_parallelepiped(size=(0.02, 0.02, support_length), center=(-0.120,0.120,supportz_center), resolution=(20, 10, 5))
+        vsupport3= cpt.mesh_parallelepiped(size=(0.02, 0.02, support_length), center=(0.120,-0.120,supportz_center), resolution=(20, 10, 5))
+        vsupport4= cpt.mesh_parallelepiped(size=(0.02, 0.02, support_length), center=(0.120,0.120,supportz_center), resolution=(20, 10, 5))
+        hsupport1= cpt.mesh_parallelepiped(size=(0.22, 0.02, 0.02), center=(0,-0.120,supportz_center), resolution=(20, 10, 5))
+        hsupport2= cpt.mesh_parallelepiped(size=(0.22, 0.02, 0.02), center=(0, 0.120,supportz_center), resolution=(20, 10, 5))
+
+        print("Support meshes built")   
         
-        outputs['Surface_Area'] = np.pi * float_radius**2
-        outputs['support_area'] = np.pi * support_radius**2
-        outputs['dampplate_area'] = np.pi * plate_radius**2
+        bodyMesh = blueboat_lp + blueboat_rp + charger_movedz + vsupport1 + vsupport2 + vsupport3 + vsupport4 + hsupport1 + hsupport2
+        print("Full mesh built")
+
+        support_area = 2*(support_length-blueboat_rp.vertices.max(axis=0)[2])*0.02
+        frontal_area_charger = (0.220*0.180-np.pi*0.030**2)
+        frontal_area_blueboat = 0.03324
+        Surface_Area = frontal_area_blueboat + support_area + frontal_area_charger
+
+
+        cog_blueboat = np.array([0,0,0])
+        cog_support = np.array([0,0,supportz_center])
+        cog_box = np.array([0,0,-support_length+blueboat_rp.vertices.max(axis=0)[2]+0.18])
+        cog_payload = np.array([0,0,0.01])
+        print("COGs calculated")
+
+        outputs['cog_blueboat'] = cog_blueboat
+        outputs['cog_support'] = cog_support
+        outputs['cog_box'] = cog_box
+        outputs['cog_payload'] = cog_payload
+        outputs['Surface_Area'] = Surface_Area
+        outputs['support_area'] = support_area
         outputs['vertices'] = bodyMesh.vertices
         outputs['faces'] = bodyMesh.faces
 
     def setup_partials(self):
-        self.declare_partials("Surface_Area",['float_radius'],method = 'fd',step = 1e-7)
-        self.declare_partials('vertices',['support_radius','float_radius'],dependent = False) #lets not do fd with these outputs..we are just passing them to other components
-        self.declare_partials('faces',['support_radius','float_radius'], dependent = False)
+        self.declare_partials('Surface_Area',['support_length'],method = 'fd',step = 1e-7)
+        self.declare_partials('vertices',['support_length'],dependent = False) #lets not do fd with these outputs..we are just passing them to other components
+        self.declare_partials('faces',['support_length'], dependent = False)
 
 
 

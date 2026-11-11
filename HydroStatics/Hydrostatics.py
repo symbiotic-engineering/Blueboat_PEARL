@@ -17,126 +17,88 @@ class Hydrostatics(ExplicitComponent):
         
 
     def setup(self):
-        # Design variables as scaling factors (dimensionless)
-        self.add_input('float_radius', desc="Scale factor for float radius")
-        self.add_input('disk_thickness', desc="Scale factor for disk thickness")
-        self.add_input('support_length', desc="Scale factor for support length")
-        self.add_input('support_radius', desc="Scale factor for support radius")
-        self.add_input('plate_radius', desc="Scale factor for plate radius")
+        # Design variables
+        self.add_input('support_length', val = 0.7, desc="Scale factor for support length")
+        self.add_input('ws', val = 0.93, desc="Solar panel width")
+        self.add_input('ls', val = 1.2, desc="Solar panel length")
+        self.add_input('Bwh',val = 750, desc= "Wh battery")
         
-        # Other inputs (keep units)
-        self.add_input('vertices', val=np.zeros((3831,3)))
-        self.add_input('faces', val=np.zeros((3876,4)))
-        self.add_input('Ms', val=10.0, units="kg")
+        # Inputs from Geometry
+        self.add_input('vertices', val = np.zeros((6920,3)))#np.zeros((4236,3)))#val=np.zeros((3831,3))) #val = np.zeros((10524,3)))#
+        self.add_input('faces',  val=np.zeros((9608,4)))#np.zeros((6044,4)))#val=np.zeros((3876,4)))#val = np.zeros((18516,4)))
+        self.add_input('cog_blueboat', val=np.zeros(3))
+        self.add_input('cog_support', val=np.zeros(3))
+        self.add_input('cog_payload', val=np.zeros(3))
+        self.add_input('cog_box', val=np.zeros(3))
+
+        #Parameters
         self.add_input('gravity', val=9.8, units="m/s**2")
-        self.add_input('Energy_storage', val=1200., units="W*h")
-        self.add_input('m_Batt', val=200, units="W*h/kg")
         self.add_input('mass_per_solar', val=10.132, units='kg/m**2')
         self.add_input('other_mass', val=10, units='kg')
-        self.add_input('area_param', val=0.95)  # dimensionless
+        self.add_input('BB_mass', val=14.5, units='kg', desc="Mass of blueboat")
         self.add_input('rho_fiber_glass', val=700, units='kg/m**3')
         self.add_input('rho_steel', val=2700, units="kg/m**3")
         self.add_input('rho_water', val=1023, units="kg/m**3")
-        self.add_input('wall_thickness', val=0.01, units='m')
-        self.add_input('plate_thickness', val=0.02, units='m')
         
         # Outputs without default values to allow exploration
+        self.add_output('charging_box_mass', units="kg")
+        self.add_output('support_mass', units="kg")
+        self.add_output('all_mass', units="kg")
         self.add_output('bforce', units="N")
         self.add_output('S_w', units="m**2")
-        self.add_output('GM', units="m")
         self.add_output('GM_t', units='m', desc='Transversal metacentric height')
         self.add_output('GM_l', units='m', desc='Longitudinal metacentric height')
         self.add_output('zcorr')
-        self.add_output('pearl_cog', shape=(3,))
-        self.add_output('draft_height', desc="draft height")
-        self.add_output('inertiaMatrix', shape=(3,3))
+        self.add_output('pearl_cog', shape=(3))
+        self.add_output('inertia_matrix', shape=(3,3))
         self.add_output('stiffness_matrix', shape=(3,3), ref0=1e5, ref=1e7)
-        self.add_output('K33', desc="Heave stiffness", units="N/m")
-        self.add_output('K44', desc="Roll stiffness", units="N*m")
-        self.add_output('K55', desc="Pitch stiffness", units="N*m")
-        self.add_output('I44', desc="Roll moment of inertia", units="kg*m**2")
-        self.add_output('I55', desc="Pitch moment of inertia", units="kg*m**2")
-        self.add_output('top_mass', desc="Top mass", units="kg")
-        self.add_output('support_mass', desc="Support mass", units="kg")
-        self.add_output('damping_plate_mass', desc="Damping plate mass", units="kg")
-        self.add_output('hydro_cost', desc="Hydrostatics cost")
-
-
+        self.add_output('hydro_cost', desc="Hydrostatics cost")      
+        self.add_output('draft_height', desc="draft height")
+        
     def compute(self, inputs, outputs):
             print("=== Starting Hydrostatics Computation ===")
             
-            # Calculate actual dimensions from scaling factors
-            float_radius = base_float_radius * inputs['float_radius'][0]  # Fixed
-            disk_thickness = base_disk_thickness * inputs['disk_thickness'][0]
-            support_length = base_support_length * inputs['support_length'][0]
-            support_radius = base_support_radius * inputs['support_radius'][0]
-            plate_radius = base_plate_radius * inputs['plate_radius'][0]
-            
-            
-            wall_thickness = inputs['wall_thickness'][0]
-            plate_thickness = inputs['plate_thickness'][0]
-            
-            Rc = float_radius
-            AUV_mass = 20  # kg
-            m_Batt = inputs['m_Batt'][0]
-            Energy_storage = inputs['Energy_storage'][0]
-                
-            M_batt = Energy_storage / m_Batt 
-            print(f"Calculated Battery Mass: {M_batt} kg")
-            
-            M_Solar = inputs['mass_per_solar'][0] * (inputs['area_param'][0] * np.pi * Rc**2)
-            M_other = inputs['other_mass'][0]
-            
-            # 1. Top float mass (hollow cylinder)
-            float_wall_area = 2 * np.pi * float_radius * disk_thickness  # Cylindrical wall area
-            float_bottom_area = np.pi * float_radius**2  # Bottom circular area
-            float_wall_volume = float_wall_area * wall_thickness  # Volume of walls
-            float_bottom_volume = float_bottom_area * wall_thickness  # Volume of bottom plate
-            top_mass = (float_wall_volume + float_bottom_volume) * inputs['rho_fiber_glass'][0]
-            outputs['top_mass'] = top_mass
-            
-            # 2. Support structure (hollow tube)
-            support_outer_area = 2 * np.pi * support_radius * support_length
-            support_volume = support_outer_area * wall_thickness
+            support_length = inputs['support_length'][0]
+            ws = inputs['ws'][0]
+            ls = inputs['ls'][0]
+
+            #Calculate/unpack masses
+            M_batt = inputs['Bwh'][0]*0.008 #Battery mass
+            M_Solar = inputs['mass_per_solar'][0] * (ws*ls) #Solar panel mass
+            M_other = inputs['other_mass'][0] #Miscellaneous mass
+            M_BB = inputs['BB_mass'][0] #Mass of blueboat
+            payload_mass = M_batt + M_Solar + M_other
+            charging_box_mass = (0.22*0.22*0.18-np.pi*0.03**2*0.22)* inputs['rho_fiber_glass'][0]
+            outputs['charging_box_mass'] = charging_box_mass
+            support_volume = support_length*0.02**2 - support_length*0.01**2
             support_mass = support_volume * inputs['rho_fiber_glass'][0]
             outputs['support_mass'] = support_mass
 
-            
-            # 3. Damping plate (solid thin plate)
-            damping_plate_mass = np.pi * (plate_radius**2)* plate_thickness * inputs['rho_steel'][0]
-            outputs['damping_plate_mass'] = damping_plate_mass
-            
             print(f"Mass Breakdown (with hollow structures):")
-            print(f"- Float mass: {top_mass:.1f} kg")
-            print(f"  * Wall volume: {float_wall_volume:.3f} m³")
-            print(f"  * Bottom plate volume: {float_bottom_volume:.3f} m³")
+            print(f"- Battery mass: {M_batt:.1f} kg")
+            print(f"- Solar panel mass: {M_Solar:.1f} kg")
+            print(f"- Other mass: {M_other:.1f} kg")
+            print(f"- Blueboat mass: {M_BB:.1f} kg")
             print(f"- Support mass: {support_mass:.1f} kg")
-            print(f"  * Support wall volume: {support_volume:.3f} m³")
-            print(f"- Damping plate mass: {damping_plate_mass:.1f} kg")
-            
-            payload_mass = M_batt + M_Solar + M_other
+            print(f"- Charging box mass: {charging_box_mass:.1f} kg")
             print(f"- Payload Mass: {payload_mass} kg")
             
-            cog_top = np.array([0,0,0])
-            cog_plate = np.array([0,0,-support_length])
-            cog_support = np.array([0,0,-support_length/2])
-            cog_payload = np.array([0,0,0.01])
+            cog_blueboat = inputs['cog_blueboat']
+            cog_support = inputs['cog_support']
+            cog_payload = inputs['cog_payload']
+            cog_box = inputs['cog_box']
             
-            all_cog = (cog_top*top_mass) + (cog_plate*damping_plate_mass) + (cog_support*(AUV_mass+support_mass)) + (cog_payload*payload_mass)
-            all_mass = float(top_mass + support_mass + damping_plate_mass + payload_mass + AUV_mass)
-            
-            print(f"Total Mass: {all_mass} kg")
-            print(f"Center of Gravity before correction: {all_cog/all_mass}")
-            
+            all_cog = (cog_blueboat*M_BB) + (cog_box*charging_box_mass) + (cog_support*support_mass) + (cog_payload*payload_mass)
+            all_mass = float(M_BB + support_mass + charging_box_mass + payload_mass)
+            outputs['all_mass'] = all_mass
             pearl_cog = all_cog/all_mass
-            mesh = mm.mesh.Mesh(inputs['vertices'], inputs['faces'])
-
-            #save the mesh to a file
-            meshcapy = cpt.Mesh(inputs['vertices'], inputs['faces'])
-            body = cpt.FloatingBody(meshcapy)
-            # body.show_matplotlib()
-            # plt.savefig("Plots/mesh.png")
-            # plt.close()
+            print(f"Total Mass: {all_mass} kg")
+            print(f"Center of Gravity before correction: {pearl_cog}")
+            
+            #MESHMAGICK HYDROSTATICS
+            mesh = mm.mesh.Mesh(inputs['vertices'], inputs['faces']) #Build mesh
+            meshcapy = cpt.Mesh(inputs['vertices'], inputs['faces']) #save the mesh to a file
+            body = cpt.FloatingBody(meshcapy) #build floating body
             try:
                 z_corr = hs.displacement_equilibrium(mesh, disp_tons=all_mass/1000, cog=pearl_cog, verbose=True, grav=9.8, rho_water=1023)
                 print(f"Z-correction from displacement equilibrium: {z_corr}")
@@ -148,13 +110,13 @@ class Hydrostatics(ExplicitComponent):
                 # Set other outputs from hsd
                 outputs['bforce'] = hsd['disp_mass'] * inputs['gravity']
                 outputs['S_w'] = hsd['wet_surface_area']
-                outputs['GM'] = hsd['longitudinal_metacentric_height']
                 outputs['zcorr'] = z_corr
                 outputs['pearl_cog'] = pearl_cog
-                outputs['inertiaMatrix'] = np.array([[hsd['Ixx'], hsd['Ixy'], hsd['Ixz']],
+                outputs['inertia_matrix'] = np.array([[hsd['Ixx'], hsd['Ixy'], hsd['Ixz']],
                                                    [hsd['Ixy'], hsd['Iyy'], hsd['Iyz']],
                                                    [hsd['Ixz'], hsd['Iyz'], hsd['Izz']]])
                 outputs['stiffness_matrix'] = hsd['stiffness_matrix']
+                print("HSD SUCCESS!!!!!!!!!!!!!!!!!!!!!!!")
                 
             except Exception as e:
                 print(f"Warning: Hydrostatics computation failed: {str(e)}")
@@ -162,23 +124,4 @@ class Hydrostatics(ExplicitComponent):
                 outputs["hydro_cost"] = 1 
             print("=== Hydrostatics Computation Completed ===")
             
-    # def setup_partials(self):
-    #     self.declare_partials("bforce",["support_radius","support_length",'float_radius','plate_radius'],method = 'fd',step = 1e-6)
-    #     self.declare_partials("S_w",["support_radius","support_length",'float_radius','plate_radius'],method = 'fd',step = 1e-6)
-    #     self.declare_partials("GM",["support_radius","support_length",'float_radius','plate_radius'],method = 'fd',step = 1e-6)
-        
-       
-    #     vars_list = ["support_radius","support_length",'float_radius','plate_radius']
-    #     for var in vars_list:
-    #         self.declare_partials("K33", var, method='fd', step=1e-6)
-    #         self.declare_partials("K44", var, method='fd', step=1e-6)
-    #         self.declare_partials("K55", var, method='fd', step=1e-6)
-    #         self.declare_partials("I44", var, method='fd', step=1e-6)
-    #         self.declare_partials("I55", var, method='fd', step=1e-6)
-
-
-
-
-
-
 #Hydrostatics should calcualte natural periods of heave and pitch...the difference should be maximized http://www.diva-portal.org/smash/get/diva2:1148158/FULLTEXT01.pdf

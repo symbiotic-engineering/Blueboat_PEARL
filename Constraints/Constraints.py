@@ -6,35 +6,77 @@ from openmdao.api import Problem, Group, ExplicitComponent,ImplicitComponent, In
 
 class BodyConstraint(ExplicitComponent):  #Put volume contraint?
 
-    """This component has all the constraints from all other disciplines. This is structed this way to bring them to g(x) = 0 format and keep all together"""
+    """This component has all the constraints from all other disciplines. This is structured this way to bring them to g(x) = 0 format and keep all together"""
 
     def setup(self):
-        
+        #From Hydrostatics
         self.add_input('bforce',desc =  "Bouyant Force", units = "N")
-        self.add_input('GM',desc =  "Metacentric Height", units = "m")
+        self.add_input('GM_t',desc =  "Metacentric Height", units = "m")
+        self.add_input('GM_l', desc = "Metacentric Height", units = "m")
         self.add_input('all_mass', units = 'kg')
-        #self.add_input('stiffness_matrix',val = np.ones((3,3))) # only present in heave,roll, pitch dof
+        #Parameters
         self.add_input('gravity', units = 'm/s**2', val = 9.8)
+
+        #Outputs
         self.add_output('massCon', units = 'kg')
-        self.add_output('GMCon', units = 'm')
+        self.add_output('GMtCon', units = 'm')
+        self.add_output('GMlCon', units = 'm')
       
-       # self.add_output("Pitch_con", units = 'deg',val = np.ones(8))
-
-
     def compute(self, inputs, outputs):
-        force = inputs['bforce']
+        bforce = inputs['bforce']
         weight = inputs['all_mass'] * inputs['gravity']
-        outputs['massCon'] = weight-force #plot this upper should be zero ..values can be negative but if formulation is correct and answer is then it should be close to zer
-        outputs['GMCon'] =  inputs['GM']#floats upright positive GM
+
+        outputs['massCon'] = weight-bforce #plot this upper should be zero ..values can be negative but if formulation is correct and answer is then it should be close to zer
+        outputs['GMtCon'] =  inputs['GM_t']#floats upright positive GM
+        outputs['GMlCon'] = inputs['GM_l']
         
         #Keep displaced volume constant?
     def setup_partials(self):
         self.declare_partials('massCon',['all_mass','bforce'],method = 'fd',step = 1e-6)
-        self.declare_partials('GMCon',['GM'],method = 'fd',step = 1e-6)
        
+class PowerConstraint(om.ExplicitComponent):
+    """This component ensures that the vehicle has enough net energy to avoid damaging the battery"""
+    def setup(self):
+        self.add_input('Bwh', desc="Battery Energy")
+        #self.add_input('net_power', desc="Power balance at end of day")
+        self.add_input('energy_balance', desc="Net power available after loads")
+        self.add_output('net_power_marginCon', units = "W")
+                     
+    def compute(self, inputs, outputs):
+        Bwh = inputs['Bwh']
+        net_power = inputs['energy_balance']
+        print('net_power',net_power)
+        net_power_margin = net_power - 0.25*Bwh
+        outputs['net_power_marginCon']=net_power_margin
 
+class CommsConstraint(om.ExplicitComponent):
+    def setup(self):
+        self.add_input('Mlink', desc="Link margin in dB")
+        self.add_output('link_margin_dB')
+    def compute(self, inputs, outputs):
+        link_margin_dB = inputs['Mlink']
+        outputs['link_margin_dB'] = link_margin_dB
 
+class PropulsionConstraint(om.ExplicitComponent):
+    def setup(self):
+        self.add_input('percent_travel', desc="Fraction of travel")
+        self.add_input('charging_hours', desc="Charging hours")
+        self.add_input('t_comms_hr', desc="Communication time in hours")
+        self.add_input('max_speed', desc = 'Max possible speed with shape')
+        self.add_input('Vt', desc = 'travelling speed')
 
+        self.add_output('propulsion_con', val=0.0)
+        self.add_output('propulsion_con2',val=0.0)
+    def compute(self, inputs, outputs):
+        percent_travel = inputs['percent_travel']
+        charging_hours = inputs['charging_hours']
+        t_comms_hr = inputs['t_comms_hr']
+        max_speed = inputs['max_speed']
+        Vt = inputs['Vt']
+
+        # Constraint: percent_travel * charging_hours >= t_comms_hr
+        outputs['propulsion_con'] = 24 - 24*percent_travel - max(charging_hours, t_comms_hr)
+        outputs['propulsion_con2'] = Vt - max_speed
 class SlamConstraint(om.ExplicitComponent):
     """
     Calculates the slamming constraint for the PEARL device.
@@ -45,26 +87,26 @@ class SlamConstraint(om.ExplicitComponent):
     
     def setup(self):
         # Inputs
-        self.add_input('draft', val=1.0, units='m', desc='Device draft')
-        self.add_input('position_heave_ts', val=np.zeros(160), units='m', desc='Heave motion rms')
-        self.add_input('wave_elevation_ts', val=np.zeros(160), units='m', desc='Wave elevation time series at device center')
+        self.add_input('draft_height', val=1.0, units='m', desc='Device draft')
+        self.add_input('position_heave_ts', val=np.zeros(60), units='m', desc='Heave motion rms')
+        self.add_input('wave_elevation_ts', val=np.zeros(60), units='m', desc='Wave elevation time series at device center')
         
         # Outputs
-        self.add_output('slam_metric_rms', val=0.0, desc='RMS of relative motion between device and waves')
+        #self.add_output('slam_metric_rms', val=0.0, desc='RMS of relative motion between device and waves')
         self.add_output('slam_constraint', val=0.0, desc='Normalized slamming constraint (should be <= 1)')
     
     def compute(self, inputs, outputs):
       
-        draft = inputs['draft']
+        draft_height = inputs['draft_height']
         position_heave = inputs['position_heave_ts']  #  m
         wave_elevation = inputs['wave_elevation_ts']
        
         # Use RMS of relative motion for slamming constraint
         w_rms = np.sqrt(np.mean(np.square(wave_elevation - position_heave)))
         
-        outputs['slam_metric_rms'] = w_rms
-        outputs['slam_constraint'] = w_rms / draft
-        print(f"Slamming constraint <= 1 ?: {outputs['slam_constraint'][0]}")
+        #outputs['slam_metric_rms'] = w_rms
+        outputs['slam_constraint'] = w_rms / draft_height
+        #print(f"Slamming constraint <= 1 ?: {outputs['slam_constraint'][0]}")
         
     def compute_partials(self, inputs, partials):
         pass
@@ -147,62 +189,62 @@ class SlamConstraint(om.ExplicitComponent):
 #         self.declare_partials('*', '*', method='fd')
 
 
-class MotionConstraints(ExplicitComponent):
-    """Component to evaluate motion-based constraints for hydrodynamic stability"""
+#class MotionConstraint(ExplicitComponent):
+#    """Component to evaluate motion-based constraints for hydrodynamic stability"""
     
-    def setup(self):
+    #def setup(self):
         # Motion inputs from Hydro component
-        self.add_input('position_roll', shape_by_conn=True, desc="Roll motion time series", units="rad")
-        self.add_input('position_pitch', shape_by_conn=True, desc="Pitch motion time series", units="rad")
+    #    self.add_input('position_roll', shape_by_conn=True, desc="Roll motion time series", units="rad")
+    #    self.add_input('position_pitch', shape_by_conn=True, desc="Pitch motion time series", units="rad")
         # self.add_input('velocity_roll', shape_by_conn=True, desc="Roll velocity time series", units="rad/s")
         # self.add_input('velocity_pitch', shape_by_conn=True, desc="Pitch velocity time series", units="rad/s")
         
         # Wave spectrum characteristics
-        self.add_input('wave_frequencies', shape_by_conn=True, desc="Wave frequencies", units="rad/s")
-        self.add_input('wave_spectrum', shape_by_conn=True, desc="Wave spectrum", units="m**2/Hz")
+    #    self.add_input('wave_frequencies', shape_by_conn=True, desc="Wave frequencies", units="rad/s")
+    #    self.add_input('wave_spectrum', shape_by_conn=True, desc="Wave spectrum", units="m**2/Hz")
         
         # Natural frequencies (from hydrostatics/mass properties)
-        self.add_input('heave_natural_freq', val=1.0, desc="Heave natural frequency", units="rad/s")
-        self.add_input('roll_natural_freq', val=1.0, desc="Roll natural frequency", units="rad/s")
-        self.add_input('pitch_natural_freq', val=1.0, desc="Pitch natural frequency", units="rad/s")
+    #    self.add_input('heave_natural_freq', val=1.0, desc="Heave natural frequency", units="rad/s")
+    #    self.add_input('roll_natural_freq', val=1.0, desc="Roll natural frequency", units="rad/s")
+    #    self.add_input('pitch_natural_freq', val=1.0, desc="Pitch natural frequency", units="rad/s")
         
         # Motion limits
-        self.add_input('max_heave_rms', val=0.5, desc="Maximum allowable heave RMS", units="m")
-        self.add_input('max_roll_rms', val=np.radians(5), desc="Maximum allowable roll RMS", units="rad")
-        self.add_input('max_pitch_rms', val=np.radians(5), desc="Maximum allowable pitch RMS", units="rad")
+    #    self.add_input('max_heave_rms', val=0.5, desc="Maximum allowable heave RMS", units="m")
+    #    self.add_input('max_roll_rms', val=np.radians(5), desc="Maximum allowable roll RMS", units="rad")
+    #    self.add_input('max_pitch_rms', val=np.radians(5), desc="Maximum allowable pitch RMS", units="rad")
         
         # Constraints
-        self.add_output('heave_rms_con', desc="Heave RMS motion constraint")
-        self.add_output('roll_rms_con', desc="Roll RMS motion constraint")
-        self.add_output('pitch_rms_con', desc="Pitch RMS motion constraint")
-        self.add_output('resonance_con', desc="Resonance avoidance constraint")
+    #    self.add_output('heave_rms_con', desc="Heave RMS motion constraint")
+    #    self.add_output('roll_rms_con', desc="Roll RMS motion constraint")
+    #    self.add_output('pitch_rms_con', desc="Pitch RMS motion constraint")
+    #    self.add_output('resonance_con', desc="Resonance avoidance constraint")
 
-    def compute(self, inputs, outputs):
+    #def compute(self, inputs, outputs):
         # Calculate RMS values of motions using positions
-        roll_rms = np.sqrt(np.mean(np.square(inputs['position_roll'])))
-        pitch_rms = np.sqrt(np.mean(np.square(inputs['position_pitch'])))
+    #    roll_rms = np.sqrt(np.mean(np.square(inputs['position_roll'])))
+    #    pitch_rms = np.sqrt(np.mean(np.square(inputs['position_pitch'])))
         
         # RMS constraints (should be <= 0 for feasibility)
-        outputs['roll_rms_con'] = roll_rms/inputs['max_roll_rms'] - 1
-        outputs['pitch_rms_con'] = pitch_rms/inputs['max_pitch_rms'] - 1
-        outputs['heave_rms_con'] = 0.0  # Heave not currently computed - add later
+    #    outputs['roll_rms_con'] = roll_rms/inputs['max_roll_rms'] - 1
+    #    outputs['pitch_rms_con'] = pitch_rms/inputs['max_pitch_rms'] - 1
+        #outputs['heave_rms_con'] = 0.0  # Heave not currently computed - add later
         
         # Find peak frequency of wave spectrum
-        peak_idx = np.argmax(inputs['wave_spectrum'])
-        wave_peak_freq = inputs['wave_frequencies'][peak_idx]
+    #    peak_idx = np.argmax(inputs['wave_spectrum'])
+    #    wave_peak_freq = inputs['wave_frequencies'][peak_idx]
         
         # Resonance avoidance constraint
         # Check if natural frequencies are sufficiently far from wave peak frequency
         # Using 20% margin from wave peak frequency as a rule of thumb
-        margin = 0.2
-        roll_res = np.abs(inputs['roll_natural_freq'] - wave_peak_freq)/wave_peak_freq
-        pitch_res = np.abs(inputs['pitch_natural_freq'] - wave_peak_freq)/wave_peak_freq
-        heave_res = np.abs(inputs['heave_natural_freq'] - wave_peak_freq)/wave_peak_freq
+    #    margin = 0.2
+    #    roll_res = np.abs(inputs['roll_natural_freq'] - wave_peak_freq)/wave_peak_freq
+    #    pitch_res = np.abs(inputs['pitch_natural_freq'] - wave_peak_freq)/wave_peak_freq
+    #    heave_res = np.abs(inputs['heave_natural_freq'] - wave_peak_freq)/wave_peak_freq
         
         # Constraint should be <= 0 for feasibility
         # If any natural frequency is too close to wave peak frequency, this will be positive
-        outputs['resonance_con'] = margin - min(heave_res, roll_res, pitch_res)
+    #    outputs['resonance_con'] = margin - min(heave_res, roll_res, pitch_res)
 
-    def setup_partials(self):
+    #def setup_partials(self):
         # Use finite differences for derivatives
-        self.declare_partials('*', '*', method='fd')
+    #    self.declare_partials('*', '*', method='fd')

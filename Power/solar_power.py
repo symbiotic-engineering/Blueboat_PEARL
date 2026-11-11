@@ -1,10 +1,8 @@
 import numpy as np
-from Power.SOC_utils import get_data
-import matplotlib.pyplot as plt
 import warnings
 
 class SolarPowerManager:
-    def __init__(self, surface_area, area_param, panel_power_density, eta_PV):
+    def __init__(self, eta_PV, t_op, starting_time, auv_connect_time,solperday):
         """
         Initialize solar power manager
         
@@ -19,22 +17,19 @@ class SolarPowerManager:
         eta_PV : float
             PV panel efficiency
         """
-        self.surface_area = surface_area
-        self.area_param = area_param
-        self.panel_power_density = panel_power_density
         self.eta_PV = eta_PV
-        
-        self.available_area = surface_area * area_param
-        self.array_power = self.available_area * panel_power_density
-        self.nominal_capacity = self.array_power * eta_PV
-        
+        self.t_op = t_op
+        self.starting_time = starting_time
+        self.auv_connect_time = auv_connect_time
+        self.solperday = solperday
+
     def Rx(self, psi):
         return np.array([
             [1, 0, 0],
             [0, np.cos(psi), -np.sin(psi)],
             [0, np.sin(psi), np.cos(psi)]
         ])
-
+        
     def Ry(self, chi):
         """
         Pitch rotation matrix (about Y-axis) by angle chi (radians)
@@ -44,67 +39,6 @@ class SolarPowerManager:
             [0, 1, 0],
             [-np.sin(chi), 0, np.cos(chi)]
         ])
-
-    def get_power_profile(self, time_window=(3624, 5832)):  # Changed to summer months (June-August)
-        """
-        Calculate solar power generation profile using PVWatts data
-        Summer months: June (hour 3624) to August (hour 5832)
-        
-        Parameters:
-        -----------
-        time_window : tuple
-            Start and end indices for PVWatts data window (default: summer months)
-        
-        Returns:
-        --------
-        solar_power : array
-            Generated power over time (W)
-        generation_stats : dict
-            Statistics about power generation
-        """
-        # Get PVWatts reference data
-        pv_data = get_data("Power/pvwatts_hourly.csv")
-        irradiance = pv_data[:, 3] + pv_data[:, 4]  # Beam + diffuse irradiance
-        irradiance = irradiance[time_window[0]:time_window[1]]
-        
-        # Calculate daytime and nighttime hours
-        daytime_hours = np.sum(irradiance > 0)
-        total_hours = len(irradiance)
-        nighttime_hours = total_hours - daytime_hours
-        
-        # Calculate average daytime irradiance
-        irradiance_day = irradiance[irradiance > 0]
-        avg_daytime_irradiance = np.mean(irradiance_day)
-        
-       
-        print(f"Average summer daytime irradiance: {avg_daytime_irradiance:.1f} W/m^2")
-
-        # Calculate nominal capacity using panel power density (STC)
-        nominal_capacity_stc = self.available_area * self.panel_power_density * self.eta_PV
-        
-        # Calculate actual power during daytime (accounting for real irradiance vs STC)
-        # STC is 1000 W/m², so we scale by actual irradiance
-        daytime_power = nominal_capacity_stc * (avg_daytime_irradiance / 1000.0)
-        
-        # Calculate 24-hour average power
-        # Power = (daytime_power * daytime_hours + 0 * nighttime_hours) / total_hours
-        avg_24h_power = (daytime_power * daytime_hours) / total_hours
-        
-        # Create power profile (for compatibility, but we only use the average)
-        solar_power = np.full(total_hours, avg_24h_power)
-
-        stats = {
-            'average_power': avg_24h_power,
-            'daytime_power': daytime_power,
-            'capacity_factor': avg_24h_power / nominal_capacity_stc,
-            'nominal_capacity': nominal_capacity_stc,
-            'daytime_hours': daytime_hours,
-            'nighttime_hours': nighttime_hours,
-            'analysis_period': 'Summer Days'
-        }
-
-        return solar_power, stats
-    
     def compute_effective_cos(self, roll_vals, pitch_vals, degrees=True):
         if degrees:
             roll_vals = np.deg2rad(roll_vals)
@@ -124,21 +58,57 @@ class SolarPowerManager:
         effective_cos = self.compute_effective_cos([roll_rms], [pitch_rms])
         power_factor = np.mean(effective_cos)
         self.adjusted_power = power =  solar_power * power_factor
-        print(f"Adjusted power factor: {power_factor:.3f}")
+        #print(f"Adjusted power factor: {power_factor:.3f}")
         return power
 
-    def plot_power_motion(self, roll_range=np.linspace(0, 20, 50), pitch_range=np.linspace(0, 20, 50)):
-        power_factor = self.compute_effective_cos(roll_range, pitch_range)
-        power_output = self.nominal_capacity * power_factor
-        plt.figure(figsize=(8, 6))
-        cp = plt.contourf(roll_range, pitch_range, power_output, levels=30, cmap='viridis')
-        plt.colorbar(cp, label='Solar Power Output (W)')
-        plt.xlabel('Roll (deg)')
-        plt.ylabel('Pitch (deg)')
-        plt.title('Solar Power Output vs. Platform Roll and Pitch')
-        plt.tight_layout()
-        plt.savefig('Plots/solar_power_with_motion.png')
-        plt.close()
+
+    def battery_energy_balance(self, surface_area, Bwh, base_load_24h, P_move, energy_to_charge, charging_hours, roll_rms, pitch_rms, transmission_energy, idle_energy, t_comms_hr):
+        """
+        Calculate battery energy balance over a given time period
+        """
+        hourly_base_load = base_load_24h / (self.t_op)
+        hourly_move_load = P_move / (self.t_op-max(charging_hours, t_comms_hr))
+        auv_load = energy_to_charge / (charging_hours)
+        max_watts = self.solperday*surface_area*self.eta_PV
+        auv_communication_load = transmission_energy / t_comms_hr
+        auv_idle_load = idle_energy / (self.t_op - t_comms_hr)
+
+                
+        starting = int(np.real_if_close((10*self.starting_time)))
+        ending   = int(np.real_if_close((10*self.starting_time + 10*self.t_op)))
+        startingauv = int(np.real_if_close((10*self.auv_connect_time)))
+        endingchargeauv = int(np.real_if_close((10*self.auv_connect_time + 10*charging_hours)))
+        endingcommsauv = int(np.real_if_close((10*self.auv_connect_time + 10*t_comms_hr)))
+
+        battery_energy = Bwh #initial conditions
+        energy_solar = 0
         
-   
-       
+        for time in range (starting, ending):
+        #Solar charging (every hour, limited by battery capacity)
+            t=1/10*time
+            gauss = 685.4*np.exp(-((t-11.58)/4.714)**2)
+            #print('gauss',gauss)
+            adjusted_gauss = self.apply_motion_effects(gauss, roll_rms, pitch_rms)
+            #print('adjusted_gauss:',adjusted_gauss)
+            delta_energy = min(adjusted_gauss*surface_area*self.eta_PV, Bwh - battery_energy)
+            if time >= startingauv and time < endingchargeauv and time < endingcommsauv:
+                energy_used_W = hourly_base_load + auv_load + auv_communication_load
+                #print('1 Energy used', energy_used_W)
+            elif time >= startingauv and time < endingchargeauv and time >= endingcommsauv:
+                energy_used_W = hourly_base_load + auv_load + auv_idle_load
+                #print('2 Energy used', energy_used_W)
+            elif time >= startingauv and time >= endingchargeauv and time < endingcommsauv:
+                energy_used_W = hourly_base_load + auv_communication_load
+                #print('3 Energy used', energy_used_W)
+            else:
+                energy_used_W = hourly_base_load + hourly_move_load + auv_idle_load
+                #print('4 Energy used', energy_used_W)
+        
+            battery_energy = battery_energy + 1/10*delta_energy-1/10*energy_used_W
+            energy_solar += 1/10*delta_energy
+        
+        energy_balance = battery_energy
+
+        return max_watts, energy_balance, energy_solar
+
+    

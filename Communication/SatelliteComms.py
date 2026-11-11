@@ -4,20 +4,20 @@ from scipy.stats import norm
 
 class SatelitteComs(ExplicitComponent):
     def setup(self):
-        # summer operation (2208 hours)
-        self.n_summer_hours = 2208
-        
-        self.add_input('theta_com', desc="Communication angle", units="deg", val=90)
-        self.add_input('position_pitch', 
-                      desc="Pitch angle staitsitcs from hydrodynamics", 
-                      val=0.0,
-                      units="rad")
-        
         #https://www.waves.utoronto.ca/prof/svhum/ece422/notes/22-linkbudget.pdf
-       
+        #Design Variables
+        self.add_input('data_per_AUV', val=1e9, units='byte', desc="Data collected per AUV per 6-hour mission")
+        #From Geometry
+        #From Hydrostatics
+        #From Hydrodynamics
+        self.add_input('position_pitch', 
+                              desc="Pitch angle statistics from hydrodynamics", 
+                              val=0.0,
+                              units="rad")
+        #Parameters
+        self.add_input('theta_com', desc="Communication angle", units="deg", val=90)
         self.add_input('R', desc="Data rate", val=625000, units='byte/s')  # 5 Mbps 
         self.add_input('gamma', val=1, desc="Number of AUVs")
-        self.add_input('data_per_AUV', val=1e9, units='byte', desc="Data collected per AUV per 6-hour mission")
         self.add_input('L_t', val=2.0, desc="Transmit circuit loss in dB")
         self.add_input('G_nr', val=35.1, desc="Receive antenna gain in dB ")
         self.add_input('L_r', val=2.0, desc="Receive loss in dB")
@@ -28,12 +28,15 @@ class SatelitteComs(ExplicitComponent):
         self.add_input('P_idle', val=10, units='W', desc="Power consumption in idle/standby mode")
         self.add_input('P_peak', val=100, units='W', desc="Peak power consumption during transmission")
         self.add_input('Eb_No_BER', val=10.0, desc="Required Eb/N0 in dB")
-        self.add_output('data_transferred', val=0.0, desc="Total data transferred per cycle", units='byte')
-        self.add_output('P_avg', val=15, desc="Average power consumption", units='W')
+        
+        #Outputs
         self.add_output('Mlink', val=0.0, desc="Link margin")
-        self.add_output('E_per_cycle', val=0.0, desc="Total energy consumed per 6-hour cycle", units='W*h')
-     
-
+        self.add_output('P_comms', val=15, desc="Average power consumption", units='W')
+        self.add_output('transmission_energy', val=0.0, desc="Energy consumed during transmission", units='W*h')
+        self.add_output('idle_energy', val=0.0, desc="Energy consumed during idle time", units='W*h')
+        self.add_output('t_comms_hr', val=0.0, desc="Communication time in hours", units='h')
+        self.add_output('data_transferred', val=0.0, desc="Total data transferred per cycle", units='byte')
+    
     def compute(self, inputs, outputs):
         pitch_rms = inputs['position_pitch']
         theta_com = inputs['theta_com']
@@ -41,14 +44,10 @@ class SatelitteComs(ExplicitComponent):
         
         # Calculate link margin 
         link_margin_dB = self.compute_simplified_link_margin(inputs, effective_theta)
-        
         outputs['Mlink'] = link_margin_dB
         
         # Calculate data transfer and timing for 24-hour period
-        if link_margin_dB > 0:  # Link is available (positive margin in dB)
-            data_to_transfer = inputs['gamma'] * inputs['data_per_AUV'] * 2   # Data from 2 AUV visits per day
-        else:
-            data_to_transfer = 0.001  # if link is bad, transfer 1kb for cost per data to be not nan
+        data_to_transfer = inputs['gamma'] * inputs['data_per_AUV']  # Data from 1 AUV visit per day
         
         # Time required for communication considering statistical uptime
         t_comms_sec = data_to_transfer / (inputs['R']) # in seconds
@@ -62,18 +61,21 @@ class SatelitteComs(ExplicitComponent):
         idle_energy = inputs['P_idle'] * idle_time           # Wh
         
         total_energy_24h = transmission_energy + idle_energy # Wh
-        outputs['E_per_cycle'] = total_energy_24h   # Energy in Wh
         
         # 24-hour total power consumption
-        outputs['P_avg'] = total_energy_24h    # Average power in W
+        outputs['P_comms'] = total_energy_24h    # Average power in W
+        outputs['transmission_energy'] = transmission_energy
+        outputs['idle_energy'] = idle_energy
+        outputs['t_comms_hr'] = t_comms_hr
         
         # Data transferred capability
         outputs['data_transferred'] = inputs['R'] * t_comms_sec / 8  # Convert to bytes
         
         print(f"\nPEARL Starlink Analysis:")
         print(f"Link Margin: {outputs['Mlink'][0]:.2f} dB")
-        print(f"Power Consumption: {outputs['P_avg'][0]:.2f} W")
+        print(f"Power Consumption: {outputs['P_comms'][0]:.2f} W")
     
+
     
     def compute_simplified_link_margin(self, inputs, effective_theta):
         """
