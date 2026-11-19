@@ -24,11 +24,12 @@ class PowerSizing(om.ExplicitComponent):
         pass
     
     def setup(self):
+        
         #Design Variables
-        self.add_input('ws', desc="Solar panel width")
-        self.add_input('ls', desc="Solar panel length")
-        self.add_input('Bwh', desc="Battery power")
-        self.add_input('E_AUV', desc="Energy per AUV")
+        self.add_input('ws', val = 1, desc="Solar panel width")
+        self.add_input('ls', val = 1, desc="Solar panel length")
+        self.add_input('Bwh', val = 0.444, desc="Battery power")
+        self.add_input('E_AUV', val = 0.04, desc="Energy per AUV")
         #From Geometry
         #From Hydrostatics
         #From Hydrodynamics
@@ -59,8 +60,21 @@ class PowerSizing(om.ExplicitComponent):
                        desc="Net power available after loads")
         self.add_output('max_watts', val = 90, units='W')
         self.add_output('charging_hours', val = 2, units='h')
+
+        self.declare_partials(of="*",wrt="*",method='fd')
+
     def compute(self, inputs, outputs):
+
+        xls=np.array([0.56,0.5e9,0.1,0.1,150,250,0.1,0.01])
+        xus= np.array([0.8,3e9,1.2,1.4,1500,1500,0.6,1.0])
+            
+        ws = inputs['ws'][0]*(xus[2]-xls[2])+xls[2]
+        ls = inputs['ls'][0]*(xus[3]-xls[3])+xls[3]
+        Bwh = inputs['Bwh'][0]*(xus[4]-xls[4])+xls[4]
+        E_AUV = inputs['E_AUV'][0]*(xus[5]-xls[5])+xls[5]
     
+
+
         solar_mgr = SolarPowerManager(
             eta_PV =inputs['eta_PV'][0],
             t_op = inputs['t_op'][0],
@@ -79,12 +93,12 @@ class PowerSizing(om.ExplicitComponent):
         base_load_24h = inputs['P_base'][0] #general input hotel load (10W)
 
         # Calculate AUV charging requirements
-        auv_load, auv_stats = auv_mgr.calculate_charging_profile(E_AUV = inputs['E_AUV'][0]) 
+        auv_load, auv_stats = auv_mgr.calculate_charging_profile(E_AUV = E_AUV) 
         charging_hours = auv_stats['charging_hours']  
  
         max_watts,energy_balance, energy_solar = solar_mgr.battery_energy_balance(
-            surface_area=inputs['ws'][0]*inputs['ls'][0],
-            Bwh=inputs['Bwh'][0],
+            surface_area=ws*ls,
+            Bwh=Bwh,
             base_load_24h=base_load_24h,
             P_move=inputs['P_move'][0],
             energy_to_charge=auv_stats['energy_to_charge'],
@@ -105,7 +119,7 @@ class PowerSizing(om.ExplicitComponent):
         print(f"Propulsion Load 24h: {inputs['P_move'][0]:.2f} W")
         print(f"Net Power after 24h: {energy_balance:.2f} W")
 
-        if energy_balance < 0.25*inputs['Bwh'][0]: 
+        if energy_balance < 0.25*Bwh: 
             print(f"⚠️  POWER DEFICIT DETECTED!")
             print(f"   Daily energy deficit: {abs(energy_balance):.2f} Wh")
             print(f"   This will require large battery storage")

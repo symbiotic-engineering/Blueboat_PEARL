@@ -4,9 +4,6 @@ from openmdao.api import  ExplicitComponent
 import numpy as np
 from BASEPEARL import *  # Import base dimensions
 
-
-
-
 class Geometry(ExplicitComponent):
     """Take in the input geometry represented as mesh after getting perturbed or changed dimension and use meshmagick 
     for hydrostatics ability. Getting hydrostatics property of the mesh and use the same clipped mesh to calcualte the hydrodynamic forces """
@@ -16,7 +13,7 @@ class Geometry(ExplicitComponent):
     
     def setup(self):
         # Design variables as scaling factors (dimensionless)
-        self.add_input('support_length', val=0.7, desc="Support length")
+        self.add_input('support_length', val=0.583, desc="Support length")
         #Parameters for the geometry
 
         # Outputs (keep units)
@@ -28,14 +25,21 @@ class Geometry(ExplicitComponent):
         self.add_output('support_area', units="m**2", ref=100)
         self.add_output('vertices', val = np.zeros((6920,3)))
         self.add_output('faces',  val= np.zeros((9608,4)))
+
+        self.declare_partials(of="*",wrt="*",method='fd')
     
     def compute(self, inputs, outputs):
         print("=== Starting Geometry Creation ===")
         
         # Calculate actual dimensions from scaling factors
-        support_length = inputs['support_length'][0]
+
+        xls=np.array([0.56,0.5e9,0.1,0.1,150,250,0.1,0.01])
+        xus= np.array([0.8,3e9,1.2,1.4,1500,1500,0.6,1.0])
+
+        support_length = inputs['support_length'][0]*(xus[0]-xls[0])+xls[0]
         
         print(f"\nActual Dimensions in Geometry:")
+        print(f"Scaled Support length: {inputs['support_length'][0]:.2f} m")
         print(f"Support length: {support_length:.2f} m")
         
         tol = 1e-5
@@ -129,10 +133,10 @@ class Geometry(ExplicitComponent):
         outputs['vertices'] = bodyMesh.vertices
         outputs['faces'] = bodyMesh.faces
 
-    def setup_partials(self):
-        self.declare_partials('Surface_Area',['support_length'],method = 'fd',step = 1e-7)
-        self.declare_partials('vertices',['support_length'],dependent = False) #lets not do fd with these outputs..we are just passing them to other components
-        self.declare_partials('faces',['support_length'], dependent = False)
+    #def setup_partials(self):
+    #    self.declare_partials('Surface_Area',['support_length'],method = 'fd',step = 1e-7)
+    #    self.declare_partials('vertices',['support_length'],dependent = False) #lets not do fd with these outputs..we are just passing them to other components
+    #    self.declare_partials('faces',['support_length'], dependent = False)
 
 
 

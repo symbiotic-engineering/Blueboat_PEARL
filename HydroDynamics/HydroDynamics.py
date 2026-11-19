@@ -35,6 +35,8 @@ class Hydrodynamics(ExplicitComponent):
         self.add_output('wave_elevation_ts', val=np.zeros(60), desc="Wave elevation at device center", units="m")
         self.add_output('position_heave_ts', val=np.zeros(60), desc="Heave position at device center", units="m")
 
+        self.declare_partials(of="*",wrt="*",method='fd')
+        
     def compute(self, inputs, outputs):
         print("======Computing HydroDynamics==============")
         

@@ -27,25 +27,25 @@ if __name__ == '__main__':
     model.set_input_defaults('percent_travel', val=0.12)
     
     # Design variables as scaling factors relative to base dimensions
-    prob.model.add_design_var('support_length', lower=0.56, upper=0.8)
-    prob.model.add_design_var('data_per_AUV', lower=0.5e9, upper=3e9, units='byte')
-    prob.model.add_design_var('ws', lower=0.1, upper=1.2) #0.93  # Width scaling factor
-    prob.model.add_design_var('ls', lower=0.1, upper=1.4) #1.2
-    prob.model.add_design_var('Bwh', lower = 150, upper = 1500)#Battery Wh
-    prob.model.add_design_var('E_AUV', lower=250, upper=1500)#Energy per AUV
-    prob.model.add_design_var('Vt', lower=0.1, upper=0.6, units='m/s')
-    prob.model.add_design_var('percent_travel', lower=0.01, upper=1.0)
+    prob.model.add_design_var('support_length', lower=0, upper=1)
+    prob.model.add_design_var('data_per_AUV', lower=0, upper=1, units='byte')
+    prob.model.add_design_var('ws', lower=0, upper=1) #0.93  # Width scaling factor
+    prob.model.add_design_var('ls', lower=0, upper=1) #1.2
+    prob.model.add_design_var('Bwh', lower = 0, upper = 1)#Battery Wh
+    prob.model.add_design_var('E_AUV', lower=0, upper=1)#Energy per AUV
+    prob.model.add_design_var('Vt', lower=0, upper=1, units='m/s')
+    prob.model.add_design_var('percent_travel', lower=0, upper=1)
     
 
     #Constraints
     prob.model.add_constraint('massCon', upper=0.0)  # Mass constraint
-    prob.model.add_constraint('GMtCon', lower=0.0)  # GM constraint
-    prob.model.add_constraint('GMlCon', lower=0.0)
-    prob.model.add_constraint('net_power_marginCon', lower=0.0)  # Power margin constraint
-    prob.model.add_constraint('link_margin_dB', lower=0.0)  # Communication constraint
-    prob.model.add_constraint('propulsion_con', lower = 0.0)
+    prob.model.add_constraint('GMtCon', upper=0.0)  # GM constraint
+    prob.model.add_constraint('GMlCon', upper=0.0)
+    prob.model.add_constraint('net_power_marginCon', upper=0.0)  # Power margin constraint
+    prob.model.add_constraint('link_margin_dB', upper=0.0)  # Communication constraint
+    prob.model.add_constraint('propulsion_con', upper = 0.0)
     prob.model.add_constraint('propulsion_con2', upper = 0.0)
-    prob.model.add_constraint('slam_constraint', upper=1.5)  # Slamming constraint 
+    prob.model.add_constraint('slam_constraint', upper=0.0)  # Slamming constraint 
 
     # Update objective to include power system cost
     prob.model.add_objective('cost', ref=1000.0)  # Reference at 1k cost units
@@ -59,6 +59,7 @@ if __name__ == '__main__':
     prob.add_recorder(r)
     prob.driver.add_recorder(r)
     prob.driver.recording_options["includes"] = ["*"]
+    prob.driver.recording_options['record_derivatives']=True #NEW
     prob.driver.recording_options['record_objectives'] = True
     prob.driver.recording_options['record_constraints'] = True
     prob.driver.recording_options['record_desvars'] = True
@@ -73,18 +74,18 @@ if __name__ == '__main__':
     #print("Assembled Jacobian:",prob.model.options['assembled_jac_type'])
 
     # Set initial values
-    prob.set_val('support_length', 0.7)     
-    prob.set_val('data_per_AUV', 2.0e9)  
-    prob.set_val('ws', 1.2)
-    prob.set_val('ls', 1.40)
-    prob.set_val('Bwh', 750)
-    prob.set_val('E_AUV',300)
-    prob.set_val('Vt', 0.1)
-    prob.set_val('percent_travel', 0.12)
+    prob.set_val('support_length', .583)     
+    prob.set_val('data_per_AUV', .6)  
+    prob.set_val('ws', 1)
+    prob.set_val('ls', 1)
+    prob.set_val('Bwh', 0.444)
+    prob.set_val('E_AUV',0.04)
+    prob.set_val('Vt', 0)
+    prob.set_val('percent_travel', 0.111)
 
-
-
-
+    xls=np.array([0.56,0.5e9,0.1,0.1,150,250,0.1,0.01])
+    xus= np.array([0.8,3e9,1.2,1.4,1500,1500,0.6,1.0])
+    
 
 
     prob.run_driver() #comment for xdsm view / uncomment to actually run
@@ -103,8 +104,14 @@ if __name__ == '__main__':
         'Vt',
         'percent_travel']
 
+    iteration = 0
     for dv in design_vars:
-        print(f"{dv}: {prob.get_val(dv)}")
+        print(f"Scaled {dv}: {prob.get_val(dv)}")
+        dv1 = prob.get_val(dv)*(xus[iteration]-xls[iteration])+xls[iteration]
+        iteration = iteration+1
+        print(f"Unscaled {dv}: {dv1}")
+
+    
 
     print("\n========== OBJECTIVE ==========")
     print(prob.get_val('cost'))

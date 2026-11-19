@@ -6,7 +6,7 @@ class SatelitteComs(ExplicitComponent):
     def setup(self):
         #https://www.waves.utoronto.ca/prof/svhum/ece422/notes/22-linkbudget.pdf
         #Design Variables
-        self.add_input('data_per_AUV', val=1e9, units='byte', desc="Data collected per AUV per 6-hour mission")
+        self.add_input('data_per_AUV', val=0.6, units='byte', desc="Data collected per AUV per 6-hour mission")
         #From Geometry
         #From Hydrostatics
         #From Hydrodynamics
@@ -36,8 +36,13 @@ class SatelitteComs(ExplicitComponent):
         self.add_output('idle_energy', val=0.0, desc="Energy consumed during idle time", units='W*h')
         self.add_output('t_comms_hr', val=0.0, desc="Communication time in hours", units='h')
         self.add_output('data_transferred', val=0.0, desc="Total data transferred per cycle", units='byte')
-    
+
+        self.declare_partials(of="*",wrt="*",method='fd')
+        
     def compute(self, inputs, outputs):
+        xls=np.array([0.56,0.5e9,0.1,0.1,150,250,0.1,0.01])
+        xus= np.array([0.8,3e9,1.2,1.4,1500,1500,0.6,1.0])
+
         pitch_rms = inputs['position_pitch']
         theta_com = inputs['theta_com']
         effective_theta = np.deg2rad(theta_com) - np.deg2rad(pitch_rms)
@@ -47,7 +52,9 @@ class SatelitteComs(ExplicitComponent):
         outputs['Mlink'] = link_margin_dB
         
         # Calculate data transfer and timing for 24-hour period
-        data_to_transfer = inputs['gamma'] * inputs['data_per_AUV']  # Data from 1 AUV visit per day
+
+        data_per_AUV = inputs['data_per_AUV'][0]*(xus[1]-xls[1])+xls[1]
+        data_to_transfer = inputs['gamma'] * data_per_AUV  # Data from 1 AUV visit per day
         
         # Time required for communication considering statistical uptime
         t_comms_sec = data_to_transfer / (inputs['R']) # in seconds

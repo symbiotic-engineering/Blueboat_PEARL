@@ -21,18 +21,20 @@ class BodyConstraint(ExplicitComponent):  #Put volume contraint?
         self.add_output('massCon', units = 'kg')
         self.add_output('GMtCon', units = 'm')
         self.add_output('GMlCon', units = 'm')
+
+        self.declare_partials(of="*",wrt="*",method='fd')
       
     def compute(self, inputs, outputs):
         bforce = inputs['bforce']
         weight = inputs['all_mass'] * inputs['gravity']
 
         outputs['massCon'] = weight-bforce #plot this upper should be zero ..values can be negative but if formulation is correct and answer is then it should be close to zer
-        outputs['GMtCon'] =  inputs['GM_t']#floats upright positive GM
-        outputs['GMlCon'] = inputs['GM_l']
+        outputs['GMtCon'] =  -inputs['GM_t']#floats upright positive GM
+        outputs['GMlCon'] = -inputs['GM_l']
         
         #Keep displaced volume constant?
-    def setup_partials(self):
-        self.declare_partials('massCon',['all_mass','bforce'],method = 'fd',step = 1e-6)
+    #def setup_partials(self):
+    #    self.declare_partials('massCon',['all_mass','bforce'],method = 'fd',step = 1e-6)
        
 class PowerConstraint(om.ExplicitComponent):
     """This component ensures that the vehicle has enough net energy to avoid damaging the battery"""
@@ -41,21 +43,29 @@ class PowerConstraint(om.ExplicitComponent):
         #self.add_input('net_power', desc="Power balance at end of day")
         self.add_input('energy_balance', desc="Net power available after loads")
         self.add_output('net_power_marginCon', units = "W")
-                     
+
+        self.declare_partials(of="*",wrt="*",method='fd')
+
     def compute(self, inputs, outputs):
-        Bwh = inputs['Bwh']
+        xls=np.array([0.56,0.5e9,0.1,0.1,150,250,0.1,0.01])
+        xus= np.array([0.8,3e9,1.2,1.4,1500,1500,0.6,1.0])
+        Bwh = inputs['Bwh']*(xus[4]-xls[4])+xls[4]
+
         net_power = inputs['energy_balance']
         print('net_power',net_power)
         net_power_margin = net_power - 0.75*Bwh
-        outputs['net_power_marginCon']=net_power_margin
+        outputs['net_power_marginCon']=-net_power_margin
 
 class CommsConstraint(om.ExplicitComponent):
     def setup(self):
         self.add_input('Mlink', desc="Link margin in dB")
         self.add_output('link_margin_dB')
+
+        self.declare_partials(of="*",wrt="*",method='fd')
+
     def compute(self, inputs, outputs):
         link_margin_dB = inputs['Mlink']
-        outputs['link_margin_dB'] = link_margin_dB
+        outputs['link_margin_dB'] = -link_margin_dB
 
 class PropulsionConstraint(om.ExplicitComponent):
     def setup(self):
@@ -67,16 +77,23 @@ class PropulsionConstraint(om.ExplicitComponent):
 
         self.add_output('propulsion_con', val=0.0)
         self.add_output('propulsion_con2',val=0.0)
+
+        self.declare_partials(of="*",wrt="*",method='fd')
+
     def compute(self, inputs, outputs):
-        percent_travel = inputs['percent_travel']
+        xls=np.array([0.56,0.5e9,0.1,0.1,150,250,0.1,0.01])
+        xus= np.array([0.8,3e9,1.2,1.4,1500,1500,0.6,1.0])
+        percent_travel = inputs['percent_travel']*(xus[7]-xls[7])+xls[7]
+        Vt = inputs['Vt']*(xus[6]-xls[6])+xls[6]
+
         charging_hours = inputs['charging_hours']
         t_comms_hr = inputs['t_comms_hr']
         max_speed = inputs['max_speed']
-        Vt = inputs['Vt']
 
         # Constraint: percent_travel * charging_hours >= t_comms_hr
-        outputs['propulsion_con'] = 24 - 24*percent_travel - max(charging_hours, t_comms_hr)
+        outputs['propulsion_con'] = -(24 - 24*percent_travel - max(charging_hours, t_comms_hr))
         outputs['propulsion_con2'] = Vt - max_speed
+
 class SlamConstraint(om.ExplicitComponent):
     """
     Calculates the slamming constraint for the PEARL device.
@@ -94,7 +111,9 @@ class SlamConstraint(om.ExplicitComponent):
         # Outputs
         #self.add_output('slam_metric_rms', val=0.0, desc='RMS of relative motion between device and waves')
         self.add_output('slam_constraint', val=0.0, desc='Normalized slamming constraint (should be <= 1)')
-    
+
+        self.declare_partials(of="*",wrt="*",method='fd')
+
     def compute(self, inputs, outputs):
       
         draft_height = inputs['draft_height']
@@ -105,11 +124,11 @@ class SlamConstraint(om.ExplicitComponent):
         w_rms = np.sqrt(np.mean(np.square(wave_elevation - position_heave)))
         
         #outputs['slam_metric_rms'] = w_rms
-        outputs['slam_constraint'] = w_rms / draft_height
+        outputs['slam_constraint'] = w_rms / draft_height-1.5
         #print(f"Slamming constraint <= 1 ?: {outputs['slam_constraint'][0]}")
         
-    def compute_partials(self, inputs, partials):
-        pass
+    #def compute_partials(self, inputs, partials):
+    #    pass #dont forget this georgia
 
 
 

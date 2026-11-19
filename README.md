@@ -15,21 +15,22 @@ This project uses a Conda environment for reproducibility. Follow these steps to
 git clone <repo-url>
 cd PEARL
 ```
-
-### 3. Create the PEARL environment
+### 3. You will get the error that the environment cannot be found, this can be rebuilt using the requirement text using the following couple steps.
 ```bash
-conda env create -f environment.yml
-```
-
-### 4. Activate the environment
-```bash
+conda create -n pearl python=3.11
 conda activate pearl
+python --version
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
 ```
+
+
+### 3.5. When operating on a Windows computer, Microsoft C++ Build Tools were installed to run this code 
 
 ## Running Optimization and Data Collection
 
 ### 1. Run Optimization
-To run the full optimization using the genetic algorithm and constraints/objectives defined in the model, use:
+To run the full optimization using the genetic algorithm (sequential least squares quadratic programming) and constraints/objectives defined in the model, use:
 
 ```bash
 python run.py
@@ -37,7 +38,7 @@ python run.py
 This will perform a full design optimization and record results using OpenMDAO's driver and recorder and stores in a sqlite file.
 
 ### 2. Run Data Collection for Surrogate Modeling or Bayesian Optimization
-To generate a dataset of random model evaluations (for Gaussian Process Regression, Bayesian Optimization, etc.), use:
+To generate a dataset of random model evaluations using latin hypercube sampling (for Gaussian Process Regression, Bayesian Optimization, etc.), use:
 
 ```bash
 python run_random_samples.py

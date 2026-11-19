@@ -14,7 +14,7 @@ class SystemCost(ExplicitComponent):
 
     def setup(self):
         # Design variables
-        self.add_input('Bwh', val = 750)
+        self.add_input('Bwh', val = 0.444)
         #From Geometry
         #From Hydrostatics
         self.add_input('support_mass', val=10.0, desc="Support mass")
@@ -32,12 +32,18 @@ class SystemCost(ExplicitComponent):
         #Outputs
         self.add_output('cost', units='USD')
 
+        self.declare_partials(of="*",wrt="*",method='fd')
+
     def compute(self, inputs, outputs):
         print("=== Computing System Cost ===")
+        xls=np.array([0.56,0.5e9,0.1,0.1,150,250,0.1,0.01])
+        xus= np.array([0.8,3e9,1.2,1.4,1500,1500,0.6,1.0])
+
+
+        Bwh = inputs['Bwh'][0]*(xus[4]-xls[4])+xls[4]
         
         support_mass = inputs["support_mass"]
         charging_box_mass = inputs["charging_box_mass"]
-        Bwh = inputs["Bwh"]
         cost_per_kg_fg = inputs["cost_per_kg_fg"]
         max_watts = inputs["max_watts"]
         BB_cost = inputs["BB_cost"] 
