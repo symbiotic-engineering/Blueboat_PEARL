@@ -87,22 +87,17 @@ class SolarPowerManager:
         #Solar charging (every hour, limited by battery capacity)
             t=1/10*time
             gauss = 685.4*np.exp(-((t-11.58)/4.714)**2)
-            #print('gauss',gauss)
             adjusted_gauss = self.apply_motion_effects(gauss, roll_rms, pitch_rms)
-            #print('adjusted_gauss:',adjusted_gauss)
+
             delta_energy = min(adjusted_gauss*surface_area*self.eta_PV, Bwh - battery_energy)
             if time >= startingauv and time < endingchargeauv and time < endingcommsauv:
                 energy_used_W = hourly_base_load + auv_load + auv_communication_load
-                #print('1 Energy used', energy_used_W)
             elif time >= startingauv and time < endingchargeauv and time >= endingcommsauv:
                 energy_used_W = hourly_base_load + auv_load + auv_idle_load
-                #print('2 Energy used', energy_used_W)
             elif time >= startingauv and time >= endingchargeauv and time < endingcommsauv:
                 energy_used_W = hourly_base_load + auv_communication_load
-                #print('3 Energy used', energy_used_W)
             else:
                 energy_used_W = hourly_base_load + hourly_move_load + auv_idle_load
-                #print('4 Energy used', energy_used_W)
         
             battery_energy = battery_energy + 1/10*delta_energy-1/10*energy_used_W
             energy_solar += 1/10*delta_energy

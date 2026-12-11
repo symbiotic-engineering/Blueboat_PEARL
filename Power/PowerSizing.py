@@ -33,13 +33,11 @@ class PowerSizing(om.ExplicitComponent):
         #From Geometry
         #From Hydrostatics
         #From Hydrodynamics
-        self.add_input('position_roll', units="deg", val=0.0, 
-                      desc="Roll angular position rms for motion effects")
-        self.add_input('position_pitch', units="deg", val=0.0,  
-                      desc="Pitch angular position rms for motion effects")
+        self.add_input('position_roll', units="deg", val=0.0, desc="Roll angular position rms for motion effects")
+        self.add_input('position_pitch', units="deg", val=0.0, desc="Pitch angular position rms for motion effects")
         #From Comms
-        self.add_input('transmission_energy', val=0.0, units="W*h",desc="Energy consumed during transmission") #THIS IS AN OUTPUT FROM ANOTHER SECTION
-        self.add_input('idle_energy', val=0.0, units="W*h",desc="Energy consumed during idle time") #THIS IS AN OUTPUT FROM ANOTHER SECTION
+        self.add_input('transmission_energy', val=0.0, units="W*h",desc="Energy consumed during transmission")
+        self.add_input('idle_energy', val=0.0, units="W*h",desc="Energy consumed during idle time")
         self.add_input('t_comms_hr', val = 0.0, desc="Communication time in hours", units='h')
         #From Propulsion
         self.add_input('P_move', val=10.0, units="W*h", desc="Total Power required for motion (for percent_travel*t_op)")
@@ -81,12 +79,12 @@ class PowerSizing(om.ExplicitComponent):
             starting_time =inputs['starting_time'][0],
             auv_connect_time =inputs['auv_connect_time'][0],
             solperday =inputs['solperday'][0]
-            ) #This is a class... doesn't actually do anything
+            ) #This is a class... loads some functions but doesn't actually calculate anything
             
         auv_mgr = AUVPowerManager(
             eta_AUV=inputs['eta_AUV'][0],
-            max_charge_rate=inputs['max_charge_rate'][0]  # 300W
-        ) #This is also a class & doesn't actually do anything
+            max_charge_rate=inputs['max_charge_rate'][0] 
+        ) #This is a class... loads some functions but doesn't actually calculate anything
             
         
         #Calculate 24-hour base load (not including moving or charging or transfering AUV data)

@@ -19,17 +19,17 @@ class Propulsion(ExplicitComponent):
     
     def setup(self):
         #Design Variables
-        self.add_input('percent_travel', val = 0.111) # Fraction of travel
+        self.add_input('percent_travel', val = 0.111)
         self.add_input('Vt',val=0,units="m/s")
         #From Geometry
-        self.add_input('Surface_Area', units= "m**2", val = 25) #surface area of pearl
+        self.add_input('Surface_Area', units= "m**2", val = 25)
         #From Hydrostatics
         #From Hydrodynamics
         #From Comms
         #Parameters
         self.add_input('C_D', val = 1.2)
-        self.add_input('F_t', units= "N", val = 40) # Thrust force
-        self.add_input('t_op', units= "h", val = 24) #24hours
+        self.add_input('F_t', units= "N", val = 40) 
+        self.add_input('t_op', units= "h", val = 24)
         self.add_input('rho_water',units= "kg/m**3",val = 1023)
         self.add_input("eta_m",val = 75, units= 'percent')
         #Outputs
@@ -39,6 +39,8 @@ class Propulsion(ExplicitComponent):
         self.declare_partials(of="*",wrt="*",method='fd')
 
     def compute(self, inputs, outputs):
+
+        # Scale design variables 
         xls=np.array([0.56,0.5e9,0.1,0.1,150,250,0.1,0.01])
         xus= np.array([0.8,3e9,1.2,1.4,1500,1500,0.6,1.0])
         percent_travel = inputs['percent_travel']*(xus[7]-xls[7])+xls[7]

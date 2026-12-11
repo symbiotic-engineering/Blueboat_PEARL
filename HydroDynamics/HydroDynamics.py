@@ -21,8 +21,8 @@ class Hydrodynamics(ExplicitComponent):
         # Design variables 
 
         # Inputs from Geometry
-        self.add_input('vertices',val = np.zeros((6920,3)))#np.zeros((4236,3)))#val=np.zeros((3831,3)))# val = np.zeros((10524,3)))
-        self.add_input('faces', val=np.zeros((9608,4)))#np.zeros((6044,4)))#val=np.zeros((3876,4)))#val = np.zeros((18516,4)))#
+        self.add_input('vertices',val = np.zeros((6920,3)))
+        self.add_input('faces', val=np.zeros((9608,4)))
                 
         # Inputs from Hydrostatics
         self.add_input('pearl_cog', val=np.zeros(3))
@@ -59,13 +59,13 @@ class Hydrodynamics(ExplicitComponent):
         bem_data = wot.run_bem(body, omega_range,dir)
 
         # pearl dynamics  - no need for PTO 
-        name = f"PTO_Heave{body.name}"
-        ndof =body.nb_dofs #tells us degrees of freedom for our body
-        kinematics = np.eye(ndof)
-        controller = None
-        loss = None
-        pto_impedance = None
-        pto = wot.pto.PTO(ndof, kinematics, controller, pto_impedance, loss, name)
+        #name = f"PTO_Heave{body.name}"
+        #ndof =body.nb_dofs #tells us degrees of freedom for our body
+        #kinematics = np.eye(ndof)
+        #controller = None
+        #loss = None
+        #pto_impedance = None
+        #pto = wot.pto.PTO(ndof, kinematics, controller, pto_impedance, loss, name)
 
         # Wave parameters for a location to be deployed.
         Hs = 2  # Significant wave height
@@ -78,8 +78,6 @@ class Hydrodynamics(ExplicitComponent):
         efth = pierson_moskowitz(freq=omega_range, hs=Hs, fp=fp)
         print(efth)
         waves = wot.waves.long_crested_wave(efth, nrealizations,direction=0)
-       
-    
        
         #Build dummy objective for dynamics solver to solve for motion
         def obj_fun(wec, x_wec, x_opt, waves): 

@@ -23,8 +23,8 @@ class Hydrostatics(ExplicitComponent):
         self.add_input('Bwh',val = 0.444, desc= "Wh battery")
         
         # Inputs from Geometry
-        self.add_input('vertices', val = np.zeros((6920,3)))#np.zeros((4236,3)))#val=np.zeros((3831,3))) #val = np.zeros((10524,3)))#
-        self.add_input('faces',  val=np.zeros((9608,4)))#np.zeros((6044,4)))#val=np.zeros((3876,4)))#val = np.zeros((18516,4)))
+        self.add_input('vertices', val = np.zeros((6920,3)))
+        self.add_input('faces',  val=np.zeros((9608,4)))
         self.add_input('cog_blueboat', val=np.zeros(3))
         self.add_input('cog_support', val=np.zeros(3))
         self.add_input('cog_payload', val=np.zeros(3))
@@ -58,6 +58,7 @@ class Hydrostatics(ExplicitComponent):
     def compute(self, inputs, outputs):
         print("=== Starting Hydrostatics Computation ===")
 
+        # Scale the design variables to their actual values based on the provided lower and upper bounds
         xls=np.array([0.56,0.5e9,0.1,0.1,150,250,0.1,0.01])
         xus= np.array([0.8,3e9,1.2,1.4,1500,1500,0.6,1.0])
 
@@ -75,7 +76,7 @@ class Hydrostatics(ExplicitComponent):
         payload_mass = M_batt + M_Solar + M_other
         charging_box_mass = (0.22*0.22*0.18-np.pi*0.03**2*0.22)* inputs['rho_fiber_glass'][0]
         outputs['charging_box_mass'] = charging_box_mass
-        support_volume = support_length*0.02**2 - support_length*0.01**2
+        support_volume = support_length*0.02**2 - support_length*0.01**2 #Support volume is hollow
         support_mass = support_volume * inputs['rho_fiber_glass'][0]
         outputs['support_mass'] = support_mass
 
@@ -100,7 +101,7 @@ class Hydrostatics(ExplicitComponent):
         print(f"Total Mass: {all_mass} kg")
         print(f"Center of Gravity before correction: {pearl_cog}")
             
-            #MESHMAGICK HYDROSTATICS
+        #MESHMAGICK HYDROSTATICS
         mesh = mm.mesh.Mesh(inputs['vertices'], inputs['faces']) #Build mesh
         meshcapy = cpt.Mesh(inputs['vertices'], inputs['faces']) #save the mesh to a file
         body = cpt.FloatingBody(meshcapy) #build floating body
@@ -111,8 +112,6 @@ class Hydrostatics(ExplicitComponent):
             outputs['draft_height'] = hsd['draught']
             outputs['GM_t'] = hsd['transversal_metacentric_height']
             outputs['GM_l'] = hsd['longitudinal_metacentric_height']
-                
-            # Set other outputs from hsd
             outputs['bforce'] = hsd['disp_mass'] * inputs['gravity']
             outputs['S_w'] = hsd['wet_surface_area']
             outputs['zcorr'] = z_corr

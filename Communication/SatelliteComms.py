@@ -10,13 +10,10 @@ class SatelitteComs(ExplicitComponent):
         #From Geometry
         #From Hydrostatics
         #From Hydrodynamics
-        self.add_input('position_pitch', 
-                              desc="Pitch angle statistics from hydrodynamics", 
-                              val=0.0,
-                              units="rad")
+        self.add_input('position_pitch', desc="Pitch angle statistics from hydrodynamics", val=0.0, units="rad")
         #Parameters
         self.add_input('theta_com', desc="Communication angle", units="deg", val=90)
-        self.add_input('R', desc="Data rate", val=625000, units='byte/s')  # 5 Mbps 
+        self.add_input('R', desc="Data rate", val=625000, units='byte/s')
         self.add_input('gamma', val=1, desc="Number of AUVs")
         self.add_input('L_t', val=2.0, desc="Transmit circuit loss in dB")
         self.add_input('G_nr', val=35.1, desc="Receive antenna gain in dB ")
@@ -40,6 +37,7 @@ class SatelitteComs(ExplicitComponent):
         self.declare_partials(of="*",wrt="*",method='fd')
         
     def compute(self, inputs, outputs):
+
         xls=np.array([0.56,0.5e9,0.1,0.1,150,250,0.1,0.01])
         xus= np.array([0.8,3e9,1.2,1.4,1500,1500,0.6,1.0])
 
@@ -52,8 +50,7 @@ class SatelitteComs(ExplicitComponent):
         outputs['Mlink'] = link_margin_dB
         
         # Calculate data transfer and timing for 24-hour period
-
-        data_per_AUV = inputs['data_per_AUV'][0]*(xus[1]-xls[1])+xls[1]
+        data_per_AUV = inputs['data_per_AUV'][0]*(xus[1]-xls[1])+xls[1] #Scale variable
         data_to_transfer = inputs['gamma'] * data_per_AUV  # Data from 1 AUV visit per day
         
         # Time required for communication considering statistical uptime
