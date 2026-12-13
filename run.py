@@ -49,7 +49,7 @@ if __name__ == '__main__':
     # Update objective to include power system cost
     prob.model.add_objective('cost', ref=1000.0)
     prob.driver = om.ScipyOptimizeDriver(optimizer='SLSQP')
-    prob.driver.options['maxiter'] = 2 #Can be increased for more accurate results, but takes longer to run
+    prob.driver.options['maxiter'] = 100 #Can be increased for more accurate results, but takes longer to run
 
     # Defining derivatives for entire model:
     # Approx total is a group level method that overrides component level derivatives.
