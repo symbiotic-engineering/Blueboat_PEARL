@@ -13,7 +13,7 @@ This project uses a Conda environment for reproducibility. Follow these steps to
 ### 2. Clone the PEARL repository (if you haven't already)
 ```bash
 git clone <repo-url>
-cd PEARL
+cd Blueboat_PEARL
 ```
 ### 3. You will get the error that the environment cannot be found, this can be rebuilt using the requirement text using the following couple steps.
 ```bash
