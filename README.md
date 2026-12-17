@@ -15,7 +15,7 @@ This project uses a Conda environment for reproducibility. Follow these steps to
 git clone <repo-url>
 cd Blueboat_PEARL
 ```
-### 3. You will get the error that the environment cannot be found, this can be rebuilt using the requirement text using the following couple steps.
+### 3. You will need to build the environment using the requirement text
 ```bash
 conda create -n pearl python=3.11
 conda activate pearl
@@ -35,7 +35,7 @@ To run the full optimization using the genetic algorithm (sequential least squar
 ```bash
 python run.py
 ```
-This will perform a full design optimization and record results using OpenMDAO's driver and recorder and stores in a sqlite file.
+This will perform a full design optimization and record results using OpenMDAO's driver and recorder and stores in a sqlite file. To change the optimization algorithm/parameters it is easiest to start by editing this run.py file.
 
 ### 2. Run Data Collection for Surrogate Modeling or Bayesian Optimization
 To generate a dataset of random model evaluations using latin hypercube sampling (for Gaussian Process Regression, Bayesian Optimization, etc.), use:
