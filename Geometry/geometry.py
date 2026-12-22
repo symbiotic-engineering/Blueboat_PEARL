@@ -129,7 +129,7 @@ class Geometry(ExplicitComponent):
         print("Full mesh built")
 
         #Uncomment this to visualize the final mesh in a 3D viewer
-        bodyMesh.show()
+        #bodyMesh.show()
 
         support_area = 2*(support_length-blueboat_rp.vertices.max(axis=0)[2])*0.02
         frontal_area_charger = (0.220*0.180-np.pi*0.030**2)
